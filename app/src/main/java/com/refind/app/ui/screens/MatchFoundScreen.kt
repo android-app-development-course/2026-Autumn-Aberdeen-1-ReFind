@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.refind.app.R
+import com.refind.app.ui.str
 import com.refind.app.ui.tr
 import com.refind.app.data.ItemReport
 import com.refind.app.ui.components.StatusBadge
@@ -318,14 +319,14 @@ private fun MatchSideCard(
         ) {
             Icon(
                 categoryIcon(item.category),
-                contentDescription = item.category.label,
+                contentDescription = item.category.label.str(),
                 tint = if (isLost) com.refind.app.ui.theme.WarningAmber else BrandPrimary,
                 modifier = Modifier.size(36.dp),
             )
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            text = item.title,
+            text = item.title.str(),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,

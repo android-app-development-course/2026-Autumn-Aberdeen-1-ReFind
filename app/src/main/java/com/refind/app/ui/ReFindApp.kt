@@ -83,6 +83,7 @@ import com.refind.app.ui.screens.ReportScreen
 import com.refind.app.ui.theme.BrandBright
 import com.refind.app.ui.theme.BrandDeep
 import com.refind.app.ui.theme.BrandPrimary
+import com.refind.app.ui.str
 import com.refind.app.ui.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -361,7 +362,7 @@ fun ReFindApp(modifier: Modifier = Modifier) {
                                 initialMessages = activeConversation.messages,
                                 item = activeConversation.item ?: matchedLost,
                                 peerName = activeConversation.peerName,
-                                peerSubtitle = activeConversation.peerRole,
+                                peerSubtitle = activeConversation.peerRole.str(),
                                 peerOnline = activeConversation.peerOnline,
                                 useAppIcon = activeConversation.useAppIcon,
                                 onBack = navigateBack,

@@ -57,3 +57,7 @@ fun tr(@StringRes res: Int, vararg args: Any): String {
         localized.resources.getString(res, *args)
     }
 }
+
+/** Bilingual demo copy in the current in-app language; recomposes on switch. */
+@Composable
+fun com.refind.app.data.LText.str(): String = of(AppLanguage.current)

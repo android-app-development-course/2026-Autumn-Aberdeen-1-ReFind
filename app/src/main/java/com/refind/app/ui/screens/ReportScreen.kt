@@ -2,6 +2,9 @@ package com.refind.app.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -37,6 +40,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
@@ -71,26 +75,18 @@ import com.refind.app.data.Category
 import com.refind.app.data.DemoData
 import com.refind.app.data.ItemReport
 import com.refind.app.R
+import com.refind.app.ui.str
 import com.refind.app.ui.tr
 import com.refind.app.data.ItemStatus
+import com.refind.app.data.ItemColour
+import com.refind.app.data.LText
+import com.refind.app.data.Times
 import com.refind.app.ui.components.ItemPhotoPicker
 import com.refind.app.ui.components.categoryIcon
 import com.refind.app.ui.components.pressScale
 
-/** Name -> real swatch colour, so chips can show what they stand for. */
-private val COLOURS = listOf(
-    "Blue" to androidx.compose.ui.graphics.Color(0xFF2196F3),
-    "Black" to androidx.compose.ui.graphics.Color(0xFF212121),
-    "White" to androidx.compose.ui.graphics.Color(0xFFF5F5F5),
-    "Silver" to androidx.compose.ui.graphics.Color(0xFFC8C8C8),
-    "Orange" to androidx.compose.ui.graphics.Color(0xFFFF9800),
-    "Green" to androidx.compose.ui.graphics.Color(0xFF4CAF50),
-    "Red" to androidx.compose.ui.graphics.Color(0xFFF44336),
-    "Purple" to androidx.compose.ui.graphics.Color(0xFF9C27B0),
-    "Pink" to androidx.compose.ui.graphics.Color(0xFFEC407A),
-    "Yellow" to androidx.compose.ui.graphics.Color(0xFFFDD835),
-)
-private val TIMES = listOf("Just now", "1h ago", "Yesterday", "2 days ago")
+/** Quick time picks; a custom date/time is added beside them. */
+private val TIMES = listOf(Times.JUST_NOW, Times.H1, Times.YESTERDAY, Times.DAYS2)
 private val REWARDS = listOf(null, 5, 20)
 
 /**
@@ -111,10 +107,13 @@ fun ReportScreen(
     var status by rememberSaveable { mutableStateOf(ItemStatus.LOST) }
     var category by remember { mutableStateOf<Category?>(null) }
     var title by rememberSaveable { mutableStateOf("") }
-    var colour by rememberSaveable { mutableStateOf("") }
+    // Wizard state holds stable keys (enum names, English time key) so it
+    // survives recreation; bilingual text is built only on submit.
+    var colour by rememberSaveable { mutableStateOf<ItemColour?>(null) }
     var photo by rememberSaveable { mutableStateOf<String?>(null) }
-    var location by rememberSaveable { mutableStateOf("Main Library, 2F") }
-    var timeAgo by rememberSaveable { mutableStateOf("Just now") }
+    val defaultLocation = DemoData.lostItems.first().location.str()
+    var location by rememberSaveable { mutableStateOf(defaultLocation) }
+    var timeAgo by rememberSaveable { mutableStateOf(Times.JUST_NOW.en) }
     var customTimeText by rememberSaveable { mutableStateOf("") }
     var reward by remember { mutableStateOf<Int?>(null) }
 
@@ -237,10 +236,15 @@ fun ReportScreen(
                         onSubmitted(
                             ItemReport(
                                 id = -(System.currentTimeMillis() % 100_000).toInt(),
-                                title = title.ifBlank { "Untitled item" },
+                                title = LText(title.trim()),
                                 category = category ?: Category.OTHER,
-                                location = location,
-                                timeAgo = timeAgo,
+                                location = if (location == defaultLocation) {
+                                    DemoData.lostItems.first().location
+                                } else {
+                                    LText(location)
+                                },
+                                timeAgo = TIMES.firstOrNull { it.en == timeAgo }
+                                    ?: LText(timeAgo),
                                 status = status,
                                 colour = colour,
                                 reward = reward,
@@ -371,8 +375,8 @@ private fun ItemStep(
     onCategory: (Category) -> Unit,
     title: String,
     onTitle: (String) -> Unit,
-    colour: String,
-    onColour: (String) -> Unit,
+    colour: ItemColour?,
+    onColour: (ItemColour) -> Unit,
     photoUri: String?,
     onPhoto: (String?) -> Unit,
 ) {
@@ -411,7 +415,7 @@ private fun ItemStep(
                     ) {
                         Icon(
                             categoryIcon(cat),
-                            contentDescription = cat.label,
+                            contentDescription = cat.label.str(),
                             tint = if (isSelected) {
                                 MaterialTheme.colorScheme.onPrimary
                             } else {
@@ -421,7 +425,7 @@ private fun ItemStep(
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = cat.label,
+                            text = cat.label.str(),
                             style = MaterialTheme.typography.labelMedium,
                             color = if (isSelected) {
                                 MaterialTheme.colorScheme.onPrimary
@@ -449,6 +453,58 @@ private fun ItemStep(
             unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
         ),
     )
+    // One-tap names for the chosen category: less typing on a phone, and
+    // consistent titles make matching easier. Slides in with the category.
+    AnimatedVisibility(
+        visible = category != null,
+        enter = expandVertically(tween(260)) + fadeIn(tween(260)),
+        exit = shrinkVertically(tween(200)) + fadeOut(tween(200)),
+    ) {
+        val suggestions = category?.suggestions.orEmpty()
+        val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+        Row(
+            modifier = Modifier.padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Outlined.AutoAwesome,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+            )
+            suggestions.forEach { suggestion ->
+                val text = suggestion.str()
+                val picked = title == text
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (picked) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                        )
+                        .clickable {
+                            onTitle(text)
+                            focusManager.clearFocus()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                ) {
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (picked) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
+        }
+    }
 
     Spacer(Modifier.height(18.dp))
     Text(
@@ -473,8 +529,8 @@ private fun ItemStep(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        COLOURS.forEach { (name, swatch) ->
-            val isSelected = colour == name
+        ItemColour.entries.forEach { option ->
+            val isSelected = colour == option
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
@@ -496,7 +552,7 @@ private fun ItemStep(
                             Modifier
                         },
                     )
-                    .clickable { onColour(name) }
+                    .clickable { onColour(option) }
                     .padding(horizontal = 11.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -504,7 +560,7 @@ private fun ItemStep(
                     modifier = Modifier
                         .size(12.dp)
                         .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(swatch)
+                        .background(androidx.compose.ui.graphics.Color(option.swatch))
                         .border(
                             width = 1.dp,
                             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -513,7 +569,7 @@ private fun ItemStep(
                 )
                 Spacer(Modifier.width(7.dp))
                 Text(
-                    text = name,
+                    text = option.label.str(),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.primary
@@ -577,7 +633,7 @@ private fun WhereWhenStep(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         TIMES.forEach { t ->
-            val isSelected = timeAgo == t && !customSelected
+            val isSelected = timeAgo == t.en && !customSelected
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
@@ -589,13 +645,13 @@ private fun WhereWhenStep(
                         },
                     )
                     .clickable {
-                        onTime(t)
+                        onTime(t.en)
                         onCustomTime("")
                     }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
                 Text(
-                    text = t,
+                    text = t.str(),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.onPrimaryContainer
@@ -682,9 +738,10 @@ private fun WhereWhenStep(
                             set(java.util.Calendar.HOUR_OF_DAY, timeState.hour)
                             set(java.util.Calendar.MINUTE, timeState.minute)
                         }
+                        val zh = com.refind.app.ui.AppLanguage.current == "zh"
                         val text = java.text.SimpleDateFormat(
-                            "d MMM, HH:mm",
-                            java.util.Locale.ENGLISH,
+                            if (zh) "M月d日 HH:mm" else "d MMM, HH:mm",
+                            if (zh) java.util.Locale.CHINESE else java.util.Locale.ENGLISH,
                         ).format(calendar.time)
                         onCustomTime(text)
                         onTime(text)

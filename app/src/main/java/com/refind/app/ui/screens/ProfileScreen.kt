@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.refind.app.AppInfo
 import com.refind.app.R
+import com.refind.app.ui.str
 import com.refind.app.ui.tr
 import com.refind.app.data.DemoData
 import com.refind.app.data.ItemStatus
@@ -521,7 +522,7 @@ private fun StackedReportsPreview(
                     }
                     latest?.let {
                         Text(
-                            text = tr(R.string.my_reports_latest, it.title, it.timeAgo),
+                            text = tr(R.string.my_reports_latest, it.title.str(), it.timeAgo.str()),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

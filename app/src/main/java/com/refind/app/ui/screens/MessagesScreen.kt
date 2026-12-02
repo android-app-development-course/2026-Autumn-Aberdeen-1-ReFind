@@ -35,6 +35,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.refind.app.R
+import com.refind.app.ui.str
 import com.refind.app.ui.tr
 import com.refind.app.data.Conversation
 import com.refind.app.ui.components.BrandHeaderBand
@@ -212,7 +213,7 @@ private fun ConversationRow(
                     StatusBadge(item.status)
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = item.title,
+                        text = item.title.str(),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -221,7 +222,7 @@ private fun ConversationRow(
                 }
             }
             Text(
-                text = conversation.preview,
+                text = conversation.preview.str(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (conversation.unread) {
                     MaterialTheme.colorScheme.onSurface

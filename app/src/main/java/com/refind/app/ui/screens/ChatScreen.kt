@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.refind.app.R
+import com.refind.app.ui.str
 import com.refind.app.ui.tr
 import com.refind.app.data.ChatMessage
 import com.refind.app.data.DemoData
@@ -174,7 +175,7 @@ fun ChatScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = tr(R.string.chatting_about, item.title),
+                        text = tr(R.string.chatting_about, item.title.str()),
                         style = MaterialTheme.typography.labelMedium,
                         color = BrandInk,
                         modifier = Modifier.weight(1f),
@@ -248,9 +249,9 @@ fun ChatScreen(
                     if (draft.isNotBlank()) {
                         messages = messages + ChatMessage(
                             id = (messages.maxOfOrNull { it.id } ?: 0) + 1,
-                            text = draft.trim(),
+                            text = com.refind.app.data.LText(draft.trim()),
                             isMe = true,
-                            time = "now",
+                            time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date()),
                         )
                         draft = ""
                     }
@@ -280,7 +281,7 @@ private fun SystemBubble(message: ChatMessage, index: Int) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = message.text,
+            text = message.text.str(),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
@@ -300,7 +301,7 @@ private fun MyBubble(message: ChatMessage, index: Int) {
         horizontalArrangement = Arrangement.End,
     ) {
         Bubble(
-            text = message.text,
+            text = message.text.str(),
             container = MaterialTheme.colorScheme.primary,
             content = MaterialTheme.colorScheme.onPrimary,
             time = message.time,
@@ -311,7 +312,7 @@ private fun MyBubble(message: ChatMessage, index: Int) {
 
 @Composable
 private fun TheirBubble(message: ChatMessage, index: Int) {
-    val isVerification = message.text.startsWith("Verification question")
+    val isVerification = message.isVerification
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -319,7 +320,7 @@ private fun TheirBubble(message: ChatMessage, index: Int) {
         horizontalArrangement = Arrangement.Start,
     ) {
         Bubble(
-            text = message.text,
+            text = message.text.str(),
             container = if (isVerification) {
                 BrandContainer
             } else {

@@ -76,6 +76,7 @@
     <!-- Item detail -->
     <string name="action_back">Back</string>
     <string name="action_share">Share</string>
+    <string name="label_reporter_you">Your report · matching on</string>
     <string name="label_reporter_friends">%1$d mutual friends · on campus</string>
     <string name="label_location">Location</string>
     <string name="label_reported">Reported</string>
@@ -99,7 +100,7 @@
     <string name="not_my_item">Not my item</string>
 
     <!-- Chat -->
-    <string name="chatting_about">Chatting about: %1$s (your report)</string>
+    <string name="chatting_about">Chatting about: %1$s</string>
     <string name="safe_handover">Safe handover point: Library Cafe, 3:00 PM</string>
     <string name="online">online</string>
     <string name="type_a_message">Type a message…</string>
@@ -127,5 +128,9 @@
     <string name="language_english">English</string>
     <string name="language_chinese">中文</string>
     <string name="pick_language">Pick a language</string>
+    <string name="not_specified">Not specified</string>
+    <string name="contact_reporter">Contact %1$s</string>
+    <string name="matching_in_progress">Matching in progress</string>
+    <string name="matching_in_progress_desc">Compared with %1$d found reports on campus. We\'ll notify you the moment a new lead appears.</string>
 </resources>
 

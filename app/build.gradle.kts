@@ -20,7 +20,13 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 matters for Compose: the debug build janks (24 ms median
+            // frame), which ruins screen recordings of the motion design.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // Prototype demo builds are signed with the debug key so they
+            // install over the debug build; no store release is planned.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

@@ -1,5 +1,7 @@
 package com.refind.app.ui.screens
 
+import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,8 +43,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import com.refind.app.R
+import com.refind.app.ui.str
 import com.refind.app.ui.tr
 import com.refind.app.data.DemoData
+import androidx.compose.animation.core.animateFloat
 import com.refind.app.data.ItemReport
 import com.refind.app.data.ItemStatus
 import com.refind.app.ui.components.StatusBadge
@@ -64,6 +68,7 @@ fun ItemDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val isLost = item.status == ItemStatus.LOST
+    val isMine = item.reporter == DemoData.USER_NAME
     val heroBrush = Brush.verticalGradient(
         listOf(
             if (isLost) WarningAmberContainer else BrandContainer,
@@ -109,7 +114,7 @@ fun ItemDetailScreen(
             )
             Icon(
                 categoryIcon(item.category),
-                contentDescription = item.category.label,
+                contentDescription = item.category.label.str(),
                 tint = if (isLost) WarningAmber else BrandPrimary,
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -121,7 +126,7 @@ fun ItemDetailScreen(
         Column(Modifier.padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(14.dp))
             Text(
-                text = item.title,
+                text = item.title.str(),
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -143,7 +148,11 @@ fun ItemDetailScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = tr(R.string.label_reporter_friends, 2),
+                        text = if (isMine) {
+                            tr(R.string.label_reporter_you)
+                        } else {
+                            tr(R.string.label_reporter_friends, 2)
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -154,13 +163,13 @@ fun ItemDetailScreen(
 
             // Facts grid
             val facts = listOf(
-                Triple(Icons.Outlined.Place, tr(R.string.label_location), item.location),
-                Triple(Icons.Outlined.Schedule, tr(R.string.label_reported), item.timeAgo),
-                Triple(Icons.Outlined.Palette, tr(R.string.label_colour), item.colour.ifBlank { "—" }),
+                Triple(Icons.Outlined.Place, tr(R.string.label_location), item.location.str()),
+                Triple(Icons.Outlined.Schedule, tr(R.string.label_reported), item.timeAgo.str()),
+                Triple(Icons.Outlined.Palette, tr(R.string.label_colour), item.colour?.label?.str() ?: tr(R.string.not_specified)),
                 Triple(
                     categoryIcon(item.category),
                     tr(R.string.label_category),
-                    item.category.label,
+                    item.category.label.str(),
                 ),
             )
             Column(
@@ -241,20 +250,89 @@ fun ItemDetailScreen(
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
-            Button(
-                onClick = onChatClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(18.dp),
-            ) {
-                Text(
-                    text = if (hasMatch) tr(R.string.open_match_chat) else tr(R.string.messages),
-                    style = MaterialTheme.typography.labelLarge,
+            if (isMine && !hasMatch) {
+                // Own report, no match yet: show that the system keeps
+                // searching instead of a chat button with nobody to talk to.
+                Spacer(Modifier.height(18.dp))
+                MatchingInProgressCard(
+                    comparedCount = DemoData.foundItems.size * 9 + 1,
+                    modifier = Modifier.staggerIn(1),
                 )
+            } else {
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = onChatClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    Text(
+                        text = if (hasMatch) {
+                            tr(R.string.open_match_chat)
+                        } else {
+                            tr(R.string.contact_reporter, item.reporter)
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** Pulsing "radar" card: the matcher keeps working for the owner. */
+@Composable
+private fun MatchingInProgressCard(comparedCount: Int, modifier: Modifier = Modifier) {
+    val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "matchPulse")
+    val wave by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.LinearEasing),
+        ),
+        label = "matchWave",
+    )
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            val ring = MaterialTheme.colorScheme.primary
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val maxR = size.minDimension / 2f
+                    // Two staggered expanding rings, fading as they grow.
+                    listOf(wave, (wave + 0.5f) % 1f).forEach { t ->
+                        drawCircle(
+                            color = ring.copy(alpha = (1f - t) * 0.45f),
+                            radius = maxR * (0.35f + 0.65f * t),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
+                        )
+                    }
+                }
+                Icon(
+                    Icons.Outlined.Search,
+                    contentDescription = null,
+                    tint = ring,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = tr(R.string.matching_in_progress),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Text(
+                    text = tr(R.string.matching_in_progress_desc, comparedCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
         }
     }
 }

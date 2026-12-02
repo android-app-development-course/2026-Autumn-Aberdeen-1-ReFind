@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.refind.app.R
+import com.refind.app.ui.str
 import com.refind.app.ui.tr
 import com.refind.app.data.Category
 import com.refind.app.data.ItemReport
@@ -256,14 +257,14 @@ fun ItemCard(
                 if (photo != null) {
                     Image(
                         bitmap = photo,
-                        contentDescription = item.title,
+                        contentDescription = item.title.str(),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
                     Icon(
                         imageVector = categoryIcon(item.category),
-                        contentDescription = item.category.label,
+                        contentDescription = item.category.label.str(),
                         tint = heroTint,
                         modifier = Modifier.size(36.dp),
                     )
@@ -286,7 +287,7 @@ fun ItemCard(
                     }
                 }
                 Text(
-                    text = item.title,
+                    text = item.title.str(),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -301,7 +302,7 @@ fun ItemCard(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = item.location,
+                        text = item.location.str(),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -316,7 +317,7 @@ fun ItemCard(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = item.timeAgo,
+                        text = item.timeAgo.str(),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
