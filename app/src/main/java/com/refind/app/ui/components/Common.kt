@@ -34,11 +34,11 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.LocalDrink
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.PhoneIphone
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.PostAdd
@@ -92,7 +92,9 @@ fun categoryIcon(category: Category): ImageVector = when (category) {
     Category.BOTTLE -> Icons.Outlined.LocalDrink
     Category.BOOK -> Icons.Outlined.MenuBook
     Category.BAG -> Icons.Outlined.ShoppingBag
-    Category.OTHER -> Icons.Outlined.Category
+    // An ellipsis reads as "miscellaneous" at a glance; the abstract shapes
+    // of Icons.Outlined.Category made users guess (user feedback U07).
+    Category.OTHER -> Icons.Outlined.MoreHoriz
 }
 
 /**

@@ -786,7 +786,16 @@ private fun WhereWhenStep(
         }
     }
     if (showTimePicker) {
-        val timeState = androidx.compose.material3.rememberTimePickerState(is24Hour = true)
+        // Start the dial at the current time of day: reports are usually
+        // about something lost earlier today, so midnight (the default) is
+        // the worst starting point — users had to spin several times to
+        // reach a plausible hour (user feedback U01/U06/U12).
+        val nowOfDay = remember { java.util.Calendar.getInstance() }
+        val timeState = androidx.compose.material3.rememberTimePickerState(
+            is24Hour = true,
+            initialHour = nowOfDay.get(java.util.Calendar.HOUR_OF_DAY),
+            initialMinute = nowOfDay.get(java.util.Calendar.MINUTE),
+        )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
             title = { Text(tr(R.string.pick_a_time)) },
