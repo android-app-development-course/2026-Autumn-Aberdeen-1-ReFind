@@ -55,7 +55,9 @@ import androidx.compose.ui.unit.dp
 import com.refind.app.R
 import com.refind.app.ui.str
 import com.refind.app.ui.tr
+import com.refind.app.data.DemoData
 import com.refind.app.data.ItemReport
+import com.refind.app.data.MatchFactor
 import com.refind.app.ui.components.StatusBadge
 import com.refind.app.ui.components.categoryIcon
 import com.refind.app.ui.theme.WarningAmberContainer
@@ -67,24 +69,29 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val MATCH_FACTORS = listOf(
-    R.string.factor_category,
-    R.string.factor_colour,
-    R.string.factor_location,
-    R.string.factor_time,
-)
+/** Factor chip -> its bilingual label resource. */
+private fun factorLabel(factor: MatchFactor): Int = when (factor) {
+    MatchFactor.CATEGORY -> R.string.factor_category
+    MatchFactor.COLOUR -> R.string.factor_colour
+    MatchFactor.LOCATION -> R.string.factor_location
+    MatchFactor.TIME -> R.string.factor_time
+    MatchFactor.PHOTO -> R.string.factor_photo
+}
 
 /**
  * The signature moment: two reports fly in from the sides, link together,
  * a confidence ring sweeps to the score, factor chips pop in one by one.
+ * Both the score and the chips come from the real matching engine.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MatchFoundScreen(
     lostItem: ItemReport,
     foundItem: ItemReport,
-    confidence: Float,
+    score: Int,
+    factors: List<MatchFactor>,
     onChat: () -> Unit,
+    onReject: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -101,7 +108,7 @@ fun MatchFoundScreen(
         }
         delay(520)
         launch {
-            ring.animateTo(confidence, tween(950, easing = FastOutSlowInEasing))
+            ring.animateTo(score / 100f, tween(950, easing = FastOutSlowInEasing))
         }
         launch {
             titleScale.animateTo(
@@ -110,7 +117,7 @@ fun MatchFoundScreen(
             )
         }
         delay(300)
-        for (i in 1..MATCH_FACTORS.size) {
+        for (i in 1..factors.size) {
             chipsShown = i
             delay(170)
         }
@@ -167,7 +174,11 @@ fun MatchFoundScreen(
         ) {
             MatchSideCard(
                 item = lostItem,
-                caption = tr(R.string.match_your_report),
+                caption = if (lostItem.reporter == DemoData.USER_NAME) {
+                    tr(R.string.match_your_report)
+                } else {
+                    tr(R.string.match_owner_lost, lostItem.reporter)
+                },
                 isLost = true,
                 offsetX = -(1f - slideIn.value) * 240f * pxPerDp,
                 modifier = Modifier.weight(1f),
@@ -196,7 +207,11 @@ fun MatchFoundScreen(
             Spacer(Modifier.width(10.dp))
             MatchSideCard(
                 item = foundItem,
-                caption = tr(R.string.match_finder_find, foundItem.reporter),
+                caption = if (foundItem.reporter == DemoData.USER_NAME) {
+                    tr(R.string.match_your_find)
+                } else {
+                    tr(R.string.match_finder_find, foundItem.reporter)
+                },
                 isLost = false,
                 offsetX = (1f - slideIn.value) * 240f * pxPerDp,
                 modifier = Modifier.weight(1f),
@@ -246,10 +261,10 @@ fun MatchFoundScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            MATCH_FACTORS.forEachIndexed { index, factorRes ->
+            factors.forEachIndexed { index, factor ->
                 if (index < chipsShown) {
                     FactorChip(
-                        label = tr(factorRes),
+                        label = tr(factorLabel(factor)),
                         scaleIn = true,
                         modifier = Modifier,
                     )
@@ -286,7 +301,7 @@ fun MatchFoundScreen(
                 Spacer(Modifier.width(10.dp))
                 Text(tr(R.string.start_verification_chat), style = MaterialTheme.typography.labelLarge)
             }
-            TextButton(onClick = onBack) {
+            TextButton(onClick = onReject) {
                 Text(
                     tr(R.string.not_my_item),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

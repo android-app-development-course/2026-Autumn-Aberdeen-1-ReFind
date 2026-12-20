@@ -47,6 +47,7 @@ import com.refind.app.ui.str
 import com.refind.app.ui.tr
 import com.refind.app.data.DemoData
 import androidx.compose.animation.core.animateFloat
+import com.refind.app.data.ItemMatch
 import com.refind.app.data.ItemReport
 import com.refind.app.data.ItemStatus
 import com.refind.app.ui.components.StatusBadge
@@ -57,11 +58,17 @@ import com.refind.app.ui.theme.WarningAmberContainer
 import com.refind.app.ui.theme.BrandContainer
 import com.refind.app.ui.theme.BrandPrimary
 
-/** Detail page for a single report. The story match exposes the match card. */
+/**
+ * Detail page for a single report. When the matcher paired this report with
+ * an opposite-side one, [match] carries the real computed score and the
+ * match card exposes it; otherwise the radar card reports how many opposite
+ * reports have actually been compared so far.
+ */
 @Composable
 fun ItemDetailScreen(
     item: ItemReport,
-    hasMatch: Boolean,
+    match: ItemMatch?,
+    candidateCount: Int,
     onBack: () -> Unit,
     onMatchClick: () -> Unit,
     onChatClick: () -> Unit,
@@ -215,9 +222,9 @@ fun ItemDetailScreen(
                 }
             }
 
-            if (hasMatch) {
+            if (match != null) {
                 Spacer(Modifier.height(18.dp))
-                // Story match callout
+                // Real match callout: score comes from the matching engine.
                 Card(
                     onClick = onMatchClick,
                     modifier = Modifier
@@ -234,7 +241,7 @@ fun ItemDetailScreen(
                             modifier = Modifier.size(28.dp),
                         )
                         Spacer(Modifier.width(12.dp))
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text(
                                 text = tr(R.string.potential_match),
                                 style = MaterialTheme.typography.titleMedium,
@@ -246,16 +253,22 @@ fun ItemDetailScreen(
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         }
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "${match.score}%",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
             }
 
-            if (isMine && !hasMatch) {
+            if (isMine && match == null) {
                 // Own report, no match yet: show that the system keeps
                 // searching instead of a chat button with nobody to talk to.
                 Spacer(Modifier.height(18.dp))
                 MatchingInProgressCard(
-                    comparedCount = DemoData.foundItems.size * 9 + 1,
+                    comparedCount = candidateCount,
                     modifier = Modifier.staggerIn(1),
                 )
             } else {
@@ -268,7 +281,7 @@ fun ItemDetailScreen(
                     shape = RoundedCornerShape(18.dp),
                 ) {
                     Text(
-                        text = if (hasMatch) {
+                        text = if (match != null) {
                             tr(R.string.open_match_chat)
                         } else {
                             tr(R.string.contact_reporter, item.reporter)

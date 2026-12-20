@@ -75,6 +75,7 @@ import kotlin.math.roundToInt
 @Composable
 fun ProfileScreen(
     myReports: List<ItemReport>,
+    matchCount: Int,
     onOpenReports: () -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
@@ -155,7 +156,7 @@ fun ProfileScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             StatCard(value = myReports.size, label = tr(R.string.stat_reports), modifier = Modifier.weight(1f))
-            StatCard(value = 1, label = tr(R.string.stat_matches), modifier = Modifier.weight(1f))
+            StatCard(value = matchCount, label = tr(R.string.stat_matches), modifier = Modifier.weight(1f))
             StatCard(value = 180, label = tr(R.string.stat_points), modifier = Modifier.weight(1f))
         }
 

@@ -6,7 +6,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -61,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -68,8 +68,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.refind.app.R
+import com.refind.app.data.ChatMessage
 import com.refind.app.data.Conversation
 import com.refind.app.data.DemoData
+import com.refind.app.data.ItemReport
+import com.refind.app.data.ItemStatus
+import com.refind.app.data.LText
+import com.refind.app.data.ItemMatch
+import com.refind.app.data.MatchStatus
+import com.refind.app.data.RefindStore
+import com.refind.app.match.MatchEngine
+import com.refind.app.match.MatchTexts
+import com.refind.app.match.PhotoHash
+import com.refind.app.match.VerificationQuestions
+import com.refind.app.notify.MatchNotifier
 import com.refind.app.ui.components.LocalAnimateIn
 import com.refind.app.ui.screens.ChatScreen
 import com.refind.app.ui.screens.FeedScreen
@@ -87,6 +99,9 @@ import com.refind.app.ui.str
 import com.refind.app.ui.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -116,24 +131,35 @@ private fun depthOf(screen: Screen): Int = when (screen) {
 }
 
 /**
- * Root of the prototype: owns the current screen and the demo data, plays
+ * Root of the prototype: owns the current screen and the local store, plays
  * the cold-start splash, and animates every navigation with direction-aware
  * transitions. Page pushes run a touch slower so they read on a demo
  * recording; the Report modal keeps its original snappy timing.
  */
 @Composable
 fun ReFindApp(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    // Process-wide store: loads the JSON snapshot (or seeds it on first
+    // launch) synchronously; writes go to a background thread inside it.
+    val store = remember { RefindStore.get(context) }
+
     var screen by rememberSaveable { mutableStateOf(Screen.Login) }
     // Cold-start brand moment: plays once per process; rotation and state
     // restoration skip straight to the content.
     var splashDone by rememberSaveable { mutableStateOf(false) }
-    var lostReports by remember {
-        mutableStateOf(DemoData.lostItems)
-    }
-    // Only the id is saved: reports are value objects looked up from the lists.
+
+    // Live copies of the store, refreshed after every mutation.
+    var reports by remember { mutableStateOf(store.reports()) }
+    var matches by remember { mutableStateOf(store.matches()) }
+    var conversations by remember { mutableStateOf(store.conversations()) }
+
+    val lostItems = reports.filter { it.status == ItemStatus.LOST }
+    val foundItems = reports.filter { it.status == ItemStatus.FOUND }
+    val myReports = reports.filter { it.reporter == DemoData.USER_NAME }
+
+    // Only the id is saved: reports are value objects looked up from the list.
     var detailItemId by rememberSaveable { mutableStateOf<Int?>(null) }
-    val detailItem = lostReports.firstOrNull { it.id == detailItemId }
-        ?: DemoData.foundItems.firstOrNull { it.id == detailItemId }
+    val detailItem = reports.firstOrNull { it.id == detailItemId }
 
     // Navigation intent: MatchFound is a one-shot decision gate — once the
     // user picks a side, backing out should land on where they came from,
@@ -144,22 +170,164 @@ fun ReFindApp(modifier: Modifier = Modifier) {
     // Item detail is reachable from both the feed and My Reports; back
     // returns to wherever the user came from instead of a hard-coded tab.
     var detailOrigin by remember { mutableStateOf(Screen.Feed) }
-    var activeConversation by remember {
-        mutableStateOf(DemoData.conversations.first())
-    }
+    var activeMatchId by rememberSaveable { mutableStateOf<Int?>(null) }
+    val activeMatch = matches.firstOrNull { it.id == activeMatchId }
 
-    // Opens a chat thread from anywhere; the back button returns to `origin`.
+    // The open chat thread; only its id survives recreation.
+    var activeConversationId by rememberSaveable { mutableStateOf<Int?>(null) }
+    val activeConversation = conversations.firstOrNull { it.id == activeConversationId }
+
+    fun nowClock(): String = SimpleDateFormat("HH:mm", Locale.ROOT).format(Date())
+
+    /** Opens a chat thread from anywhere; back returns to `origin`. */
     val openChat: (Conversation, Screen) -> Unit = { conv, origin ->
-        activeConversation = conv
+        if (conv.unread) {
+            store.markConversationRead(conv.id)
+            conversations = store.conversations()
+        }
+        activeConversationId = conv.id
         chatOrigin = origin
         screen = Screen.Chat
     }
 
-    val matchedLost = remember {
-        DemoData.lostItems.first { it.id == DemoData.MATCHED_LOST_ID }
+    /** Direct (non-match) thread with the reporter of `item`, created on demand. */
+    fun directConversationWith(item: ItemReport): Conversation {
+        conversations.firstOrNull { it.matchId == null && it.item?.id == item.id }
+            ?.let { return it }
+        val isFinder = item.status == ItemStatus.FOUND
+        val roleText = if (isFinder) {
+            LText("Finder · ${item.location.of(AppLanguage.current)}", "拾获者 · ${item.location.of(AppLanguage.current)}")
+        } else {
+            LText("Owner · ${item.location.of(AppLanguage.current)}", "失主 · ${item.location.of(AppLanguage.current)}")
+        }
+        val hello = LText(
+            "You can chat here to verify and arrange a safe handover.",
+            "可以在这里沟通验证并安排安全交接。",
+        )
+        val conv = Conversation(
+            id = store.nextConversationId(),
+            peerName = item.reporter,
+            peerRole = roleText,
+            peerOnline = true,
+            item = item,
+            messages = listOf(
+                ChatMessage(
+                    id = 0,
+                    text = hello,
+                    isMe = false,
+                    time = nowClock(),
+                    isSystem = true,
+                ),
+            ),
+            preview = hello,
+            time = nowClock(),
+            unread = false,
+        )
+        store.addConversation(conv)
+        conversations = store.conversations()
+        return conv
     }
-    val matchedFound = remember {
-        DemoData.foundItems.first { it.id == DemoData.MATCHED_FOUND_ID }
+
+    /**
+     * Submits a report: assigns the id, hashes the photo, computes matches
+     * against the opposite direction, opens one chat per new match, and
+     * returns the strongest new match (null when nothing paired up).
+     */
+    val submitReport: (ItemReport) -> ItemMatch? = { draft ->
+        val photoHash = draft.photoUri?.let { PhotoHash.hashContentUri(context.contentResolver, it) }
+        val newReport = draft.copy(id = store.nextReportId(), photoHash = photoHash)
+        store.addReport(newReport)
+        reports = store.reports()
+
+        val created = mutableListOf<ItemMatch>()
+        val fresh = MatchEngine.findMatches(newReport, reports.filter { it.id != newReport.id })
+        for (candidate in fresh) {
+            val match = ItemMatch(
+                id = store.nextMatchId(),
+                lostId = candidate.lost.id,
+                foundId = candidate.found.id,
+                score = candidate.score,
+                factors = candidate.factors,
+                createdAt = System.currentTimeMillis(),
+                status = MatchStatus.ACTIVE,
+            )
+            store.addMatch(match)
+
+            // The peer is the other side of the pairing; the verification
+            // questions are generated from the OWNER's private note.
+            val opponent = if (newReport.status == ItemStatus.LOST) candidate.found else candidate.lost
+            val opponentIsFinder = opponent.status == ItemStatus.FOUND
+            val peerRole = if (opponentIsFinder) {
+                LText("Finder · ${opponent.location.of(AppLanguage.current)}", "拾获者 · ${opponent.location.of(AppLanguage.current)}")
+            } else {
+                LText("Owner · ${opponent.location.of(AppLanguage.current)}", "失主 · ${opponent.location.of(AppLanguage.current)}")
+            }
+            val clock = nowClock()
+            // Questions come from the finder side; when Peter is the finder
+            // they show as his own outgoing messages.
+            val askedByMe = newReport.status == ItemStatus.FOUND
+            val messages = buildList {
+                add(
+                    ChatMessage(
+                        id = 0,
+                        text = MatchTexts.confirmedSystem(match.score),
+                        isMe = false,
+                        time = clock,
+                        isSystem = true,
+                    ),
+                )
+                VerificationQuestions.generate(candidate.lost).forEachIndexed { i, q ->
+                    add(ChatMessage(id = i + 1, text = q, isMe = askedByMe, time = clock, isVerification = true))
+                }
+            }
+            store.addConversation(
+                Conversation(
+                    id = store.nextConversationId(),
+                    peerName = opponent.reporter,
+                    peerRole = peerRole,
+                    peerOnline = true,
+                    item = opponent,
+                    messages = messages,
+                    preview = messages.last().text,
+                    time = clock,
+                    unread = true,
+                    matchId = match.id,
+                ),
+            )
+            created += match
+        }
+        matches = store.matches()
+        conversations = store.conversations()
+
+        val best = created.maxByOrNull { it.score }
+        best?.let { m ->
+            val opponentId = if (newReport.status == ItemStatus.LOST) m.foundId else m.lostId
+            reports.firstOrNull { it.id == opponentId }?.let { opponent ->
+                MatchNotifier.notifyMatch(
+                    context,
+                    m.score,
+                    newReport.title.of(AppLanguage.current),
+                    opponent.reporter,
+                )
+            }
+        }
+        best
+    }
+
+    val rejectMatch: (Int) -> Unit = { matchId ->
+        store.rejectMatch(matchId)
+        matches = store.matches()
+    }
+
+    val sendMessage: (Conversation, String) -> Unit = { conv, text ->
+        val message = ChatMessage(
+            id = (conv.messages.maxOfOrNull { it.id } ?: -1) + 1,
+            text = LText(text.trim()),
+            isMe = true,
+            time = nowClock(),
+        )
+        store.appendMessage(conv.id, message)
+        conversations = store.conversations()
     }
 
     // Bottom-bar underline state lives HERE, above AnimatedContent, so the
@@ -278,8 +446,8 @@ fun ReFindApp(modifier: Modifier = Modifier) {
 
                             Screen.Feed -> FeedScreen(
                                 userName = DemoData.USER_NAME,
-                                lostItems = lostReports,
-                                foundItems = DemoData.foundItems,
+                                lostItems = lostItems,
+                                foundItems = foundItems,
                                 onNewReport = {
                                     reportOrigin = Screen.Feed
                                     screen = Screen.Report
@@ -292,15 +460,17 @@ fun ReFindApp(modifier: Modifier = Modifier) {
                             )
 
                             Screen.Profile -> ProfileScreen(
-                                myReports = (lostReports + DemoData.foundItems)
-                                    .filter { it.reporter == DemoData.USER_NAME },
+                                myReports = myReports,
+                                matchCount = matches.count { m ->
+                                    m.status == MatchStatus.ACTIVE &&
+                                        myReports.any { it.id == m.lostId || it.id == m.foundId }
+                                },
                                 onOpenReports = { screen = Screen.MyReports },
                                 onSignOut = { screen = Screen.Login },
                             )
 
                             Screen.MyReports -> MyReportsScreen(
-                                myReports = (lostReports + DemoData.foundItems)
-                                    .filter { it.reporter == DemoData.USER_NAME },
+                                myReports = myReports,
                                 onBack = navigateBack,
                                 onNewReport = {
                                     reportOrigin = Screen.MyReports
@@ -314,30 +484,45 @@ fun ReFindApp(modifier: Modifier = Modifier) {
                             )
 
                             Screen.Report -> ReportScreen(
-                                onSubmitted = { newItem ->
-                                    lostReports = listOf(newItem) + lostReports
+                                onSubmitted = submitReport,
+                                onViewMatch = { match ->
+                                    activeMatchId = match.id
+                                    matchOrigin = reportOrigin
+                                    screen = Screen.MatchFound
                                 },
                                 onCancel = navigateBack,
                             )
 
                             Screen.ItemDetail -> detailItem?.let { item ->
+                                val itemMatch = matches
+                                    .filter { it.status == MatchStatus.ACTIVE }
+                                    .filter { it.lostId == item.id || it.foundId == item.id }
+                                    .maxByOrNull { it.score }
                                 ItemDetailScreen(
                                     item = item,
-                                    hasMatch = item.id == DemoData.MATCHED_LOST_ID,
+                                    match = itemMatch,
+                                    candidateCount = reports.count {
+                                        it.status != item.status && it.reporter != item.reporter
+                                    },
                                     onBack = navigateBack,
                                     onMatchClick = {
-                                        matchOrigin = Screen.ItemDetail
-                                        screen = Screen.MatchFound
+                                        itemMatch?.let {
+                                            activeMatchId = it.id
+                                            matchOrigin = Screen.ItemDetail
+                                            screen = Screen.MatchFound
+                                        }
                                     },
                                     onChatClick = {
-                                        chatOrigin = Screen.ItemDetail
-                                        screen = Screen.Chat
+                                        val conv = itemMatch?.let { m ->
+                                            conversations.firstOrNull { c -> c.matchId == m.id }
+                                        } ?: directConversationWith(item)
+                                        openChat(conv, Screen.ItemDetail)
                                     },
                                 )
                             } ?: FeedScreen(
                                 userName = DemoData.USER_NAME,
-                                lostItems = lostReports,
-                                foundItems = DemoData.foundItems,
+                                lostItems = lostItems,
+                                foundItems = foundItems,
                                 onNewReport = {
                                     reportOrigin = Screen.Feed
                                     screen = Screen.Report
@@ -345,31 +530,78 @@ fun ReFindApp(modifier: Modifier = Modifier) {
                                 onItemClick = {},
                             )
 
-                            Screen.MatchFound -> MatchFoundScreen(
-                                lostItem = matchedLost,
-                                foundItem = matchedFound,
-                                confidence = DemoData.MATCH_CONFIDENCE,
-                                onChat = {
-                                    // The gate is passed: back from chat skips MatchFound.
-                                    openChat(DemoData.conversations.first(), matchOrigin)
+                            Screen.MatchFound -> activeMatch?.let { match ->
+                                val lost = reports.firstOrNull { it.id == match.lostId }
+                                val found = reports.firstOrNull { it.id == match.foundId }
+                                if (lost != null && found != null) {
+                                    MatchFoundScreen(
+                                        lostItem = lost,
+                                        foundItem = found,
+                                        score = match.score,
+                                        factors = match.factors,
+                                        onChat = {
+                                            conversations.firstOrNull { it.matchId == match.id }
+                                                ?.let { openChat(it, matchOrigin) }
+                                        },
+                                        onReject = {
+                                            rejectMatch(match.id)
+                                            activeMatchId = null
+                                            navigateBack()
+                                        },
+                                        onBack = navigateBack,
+                                    )
+                                } else {
+                                    FeedScreen(
+                                        userName = DemoData.USER_NAME,
+                                        lostItems = lostItems,
+                                        foundItems = foundItems,
+                                        onNewReport = {
+                                            reportOrigin = Screen.Feed
+                                            screen = Screen.Report
+                                        },
+                                        onItemClick = {},
+                                    )
+                                }
+                            } ?: FeedScreen(
+                                userName = DemoData.USER_NAME,
+                                lostItems = lostItems,
+                                foundItems = foundItems,
+                                onNewReport = {
+                                    reportOrigin = Screen.Feed
+                                    screen = Screen.Report
                                 },
-                                onBack = navigateBack,
+                                onItemClick = {},
                             )
 
                             // Chats are full-screen: the inbox back arrow returns there,
                             // and no bottom bar competes with the composer for space.
-                            Screen.Chat -> ChatScreen(
-                                initialMessages = activeConversation.messages,
-                                item = activeConversation.item ?: matchedLost,
-                                peerName = activeConversation.peerName,
-                                peerSubtitle = activeConversation.peerRole.str(),
-                                peerOnline = activeConversation.peerOnline,
-                                useAppIcon = activeConversation.useAppIcon,
-                                onBack = navigateBack,
+                            Screen.Chat -> activeConversation?.let { conv ->
+                                ChatScreen(
+                                    messages = conv.messages,
+                                    item = conv.item ?: lostItems.firstOrNull() ?: foundItems.first(),
+                                    peerName = conv.peerName,
+                                    peerSubtitle = conv.peerRole.str(),
+                                    peerOnline = conv.peerOnline,
+                                    useAppIcon = conv.useAppIcon,
+                                    matchScore = matches
+                                        .firstOrNull { it.id == conv.matchId && it.status == MatchStatus.ACTIVE }
+                                        ?.score,
+                                    onSend = { text -> sendMessage(conv, text) },
+                                    onBack = navigateBack,
+                                )
+                            } ?: FeedScreen(
+                                userName = DemoData.USER_NAME,
+                                lostItems = lostItems,
+                                foundItems = foundItems,
+                                onNewReport = {
+                                    reportOrigin = Screen.Feed
+                                    screen = Screen.Report
+                                },
+                                onItemClick = {},
                             )
 
                             Screen.Messages -> MessagesScreen(
-                                conversations = DemoData.conversations,
+                                conversations = conversations,
                                 onOpenChat = { conv -> openChat(conv, Screen.Messages) },
                             )
                         }

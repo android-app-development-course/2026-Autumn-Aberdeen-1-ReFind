@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.refind.app.data.Category
 import com.refind.app.data.DemoData
+import com.refind.app.data.ItemMatch
 import com.refind.app.data.ItemReport
 import com.refind.app.R
 import com.refind.app.ui.str
@@ -92,11 +93,15 @@ private val REWARDS = listOf(null, 5, 20)
 /**
  * Three-step report wizard (type -> item -> where&when) followed by a
  * success page. Steps slide horizontally with the progress bar growing.
+ * Submitting hands the report to [onSubmitted], which stores it, runs the
+ * matcher, and returns the strongest new match — surfaced here as a
+ * "View match" shortcut so the demo flow (report -> match) is one tap.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReportScreen(
-    onSubmitted: (ItemReport) -> Unit,
+    onSubmitted: (ItemReport) -> ItemMatch?,
+    onViewMatch: (ItemMatch) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -111,11 +116,16 @@ fun ReportScreen(
     // survives recreation; bilingual text is built only on submit.
     var colour by rememberSaveable { mutableStateOf<ItemColour?>(null) }
     var photo by rememberSaveable { mutableStateOf<String?>(null) }
-    val defaultLocation = DemoData.lostItems.first().location.str()
+    // Owner-only note the verification questions are generated from.
+    var privateDetails by rememberSaveable { mutableStateOf("") }
+    val defaultLocation = DemoData.DEFAULT_LOCATION.str()
     var location by rememberSaveable { mutableStateOf(defaultLocation) }
     var timeAgo by rememberSaveable { mutableStateOf(Times.JUST_NOW.en) }
     var customTimeText by rememberSaveable { mutableStateOf("") }
+    var customTimeMillis by remember { mutableStateOf<Long?>(null) }
     var reward by remember { mutableStateOf<Int?>(null) }
+    // The match created by this submission, if the matcher paired one.
+    var submittedMatch by remember { mutableStateOf<ItemMatch?>(null) }
 
     val progress by animateFloatAsState(
         targetValue = (step + 1) / 4f,
@@ -198,6 +208,8 @@ fun ReportScreen(
                         onColour = { colour = it },
                         photoUri = photo,
                         onPhoto = { photo = it },
+                        privateDetails = privateDetails,
+                        onPrivateDetails = { privateDetails = it },
                     )
 
                     2 -> WhereWhenStep(
@@ -206,7 +218,10 @@ fun ReportScreen(
                         timeAgo = timeAgo,
                         onTime = { timeAgo = it },
                         customTimeText = customTimeText,
-                        onCustomTime = { customTimeText = it },
+                        onCustomTime = { text, millis ->
+                            customTimeText = text
+                            customTimeMillis = millis
+                        },
                         reward = reward,
                         onReward = { reward = it },
                     )
@@ -232,29 +247,51 @@ fun ReportScreen(
                     enabled = true,
                 ) {
                     step = 3
-                    if (status == ItemStatus.LOST) {
-                        onSubmitted(
-                            ItemReport(
-                                id = -(System.currentTimeMillis() % 100_000).toInt(),
-                                title = LText(title.trim()),
-                                category = category ?: Category.OTHER,
-                                location = if (location == defaultLocation) {
-                                    DemoData.lostItems.first().location
-                                } else {
-                                    LText(location)
-                                },
-                                timeAgo = TIMES.firstOrNull { it.en == timeAgo }
-                                    ?: LText(timeAgo),
-                                status = status,
-                                colour = colour,
-                                reward = reward,
-                                reporter = DemoData.USER_NAME,
-                                photoUri = photo,
-                            ),
-                        )
+                    // Real timestamp behind the quick-pick label, so the
+                    // matcher compares actual time windows, not labels.
+                    val now = System.currentTimeMillis()
+                    val quickPickHours = Times.offsetHours[TIMES.firstOrNull { it.en == timeAgo }]
+                    val createdAt = customTimeMillis
+                        ?: quickPickHours?.let { now - it * 3_600_000L }
+                        ?: now
+                    // id = 0 placeholder: the store assigns the real id on insert.
+                    submittedMatch = onSubmitted(
+                        ItemReport(
+                            id = 0,
+                            title = LText(title.trim()),
+                            category = category ?: Category.OTHER,
+                            location = if (location == defaultLocation) {
+                                DemoData.DEFAULT_LOCATION
+                            } else {
+                                LText(location)
+                            },
+                            timeAgo = TIMES.firstOrNull { it.en == timeAgo }
+                                ?: LText(timeAgo),
+                            status = status,
+                            colour = colour,
+                            reward = reward,
+                            reporter = DemoData.USER_NAME,
+                            photoUri = photo,
+                            createdAt = createdAt,
+                            privateDetails = privateDetails.trim().takeIf { it.isNotEmpty() },
+                        ),
+                    )
+                }
+                else -> Column {
+                    submittedMatch?.let { match ->
+                        NextButton(
+                            text = tr(R.string.action_view_match),
+                            enabled = true,
+                        ) { onViewMatch(match) }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    TextButton(
+                        onClick = onCancel,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(tr(R.string.back_to_feed))
                     }
                 }
-                else -> NextButton(text = tr(R.string.back_to_feed), enabled = true) { onCancel() }
             }
         }
     }
@@ -379,6 +416,8 @@ private fun ItemStep(
     onColour: (ItemColour) -> Unit,
     photoUri: String?,
     onPhoto: (String?) -> Unit,
+    privateDetails: String,
+    onPrivateDetails: (String) -> Unit,
 ) {
     Text(
         text = tr(R.string.what_is_it),
@@ -580,6 +619,32 @@ private fun ItemStep(
             }
         }
     }
+
+    Spacer(Modifier.height(18.dp))
+    Text(
+        text = tr(R.string.label_private_details),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(10.dp))
+    OutlinedTextField(
+        value = privateDetails,
+        onValueChange = onPrivateDetails,
+        modifier = Modifier.fillMaxWidth(),
+        placeholder = { Text(tr(R.string.private_details_hint)) },
+        singleLine = true,
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+    )
+    Text(
+        text = tr(R.string.private_details_note),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 6.dp),
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -590,7 +655,7 @@ private fun WhereWhenStep(
     timeAgo: String,
     onTime: (String) -> Unit,
     customTimeText: String,
-    onCustomTime: (String) -> Unit,
+    onCustomTime: (text: String, millis: Long?) -> Unit,
     reward: Int?,
     onReward: (Int?) -> Unit,
 ) {
@@ -646,7 +711,7 @@ private fun WhereWhenStep(
                     )
                     .clickable {
                         onTime(t.en)
-                        onCustomTime("")
+                        onCustomTime("", null)
                     }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
@@ -743,7 +808,7 @@ private fun WhereWhenStep(
                             if (zh) "M月d日 HH:mm" else "d MMM, HH:mm",
                             if (zh) java.util.Locale.CHINESE else java.util.Locale.ENGLISH,
                         ).format(calendar.time)
-                        onCustomTime(text)
+                        onCustomTime(text, calendar.timeInMillis)
                         onTime(text)
                         showTimePicker = false
                     },

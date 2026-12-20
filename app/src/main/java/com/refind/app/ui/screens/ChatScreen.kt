@@ -55,7 +55,6 @@ import com.refind.app.R
 import com.refind.app.ui.str
 import com.refind.app.ui.tr
 import com.refind.app.data.ChatMessage
-import com.refind.app.data.DemoData
 import com.refind.app.data.ItemReport
 import com.refind.app.ui.components.categoryIcon
 import com.refind.app.ui.components.staggerIn
@@ -63,21 +62,25 @@ import com.refind.app.ui.theme.BrandContainer
 import com.refind.app.ui.theme.BrandPrimary
 import com.refind.app.ui.theme.BrandInk
 
-/** Verification chat between the owner and the finder. */
+/**
+ * Verification chat between the owner and the finder. The thread's messages
+ * come from the store (single source of truth in the root); sending hands
+ * the draft to [onSend] which appends and persists it. [matchScore] shows
+ * the real engine score for the pairing this chat was opened for.
+ */
 @Composable
 fun ChatScreen(
-    initialMessages: List<ChatMessage>,
+    messages: List<ChatMessage>,
     item: ItemReport,
     peerName: String,
     peerSubtitle: String,
     peerOnline: Boolean,
     useAppIcon: Boolean = false,
+    matchScore: Int? = null,
+    onSend: (String) -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var messages by remember {
-        mutableStateOf(initialMessages)
-    }
     var draft by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
 
@@ -180,11 +183,13 @@ fun ChatScreen(
                         color = BrandInk,
                         modifier = Modifier.weight(1f),
                     )
-                    Text(
-                        text = "${(DemoData.MATCH_CONFIDENCE * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = BrandPrimary,
-                    )
+                    matchScore?.let { score ->
+                        Text(
+                            text = "$score%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = BrandPrimary,
+                        )
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -247,12 +252,7 @@ fun ChatScreen(
             IconButton(
                 onClick = {
                     if (draft.isNotBlank()) {
-                        messages = messages + ChatMessage(
-                            id = (messages.maxOfOrNull { it.id } ?: 0) + 1,
-                            text = com.refind.app.data.LText(draft.trim()),
-                            isMe = true,
-                            time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date()),
-                        )
+                        onSend(draft.trim())
                         draft = ""
                     }
                 },
@@ -294,6 +294,9 @@ private fun SystemBubble(message: ChatMessage, index: Int) {
 
 @Composable
 private fun MyBubble(message: ChatMessage, index: Int) {
+    // When Peter is the finder side, the generated verification questions
+    // are his outgoing messages — same locked styling as incoming ones.
+    val isVerification = message.isVerification
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -302,9 +305,18 @@ private fun MyBubble(message: ChatMessage, index: Int) {
     ) {
         Bubble(
             text = message.text.str(),
-            container = MaterialTheme.colorScheme.primary,
-            content = MaterialTheme.colorScheme.onPrimary,
+            container = if (isVerification) {
+                BrandContainer
+            } else {
+                MaterialTheme.colorScheme.primary
+            },
+            content = if (isVerification) BrandInk else MaterialTheme.colorScheme.onPrimary,
             time = message.time,
+            leadingIcon = if (isVerification) {
+                { Icon(Icons.Outlined.Lock, contentDescription = null, tint = BrandPrimary, modifier = Modifier.size(14.dp)) }
+            } else {
+                null
+            },
             modifier = Modifier.widthIn(max = 280.dp),
         )
     }

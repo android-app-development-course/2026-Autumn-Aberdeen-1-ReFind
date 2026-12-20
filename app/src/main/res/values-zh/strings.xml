@@ -64,6 +64,10 @@
     <string name="back_to_feed">返回首页</string>
     <string name="report_submitted">报告已提交！</string>
     <string name="report_success_desc">已通知附近的拾获者，一旦出现匹配会立刻提醒你</string>
+    <string name="label_private_details">私密细节（仅失主可见）</string>
+    <string name="private_details_hint">例如：杯盖下有一张白色米菲兔贴纸</string>
+    <string name="private_details_note">只有你自己能看到。ReFind 会用它生成归属验证问题。</string>
+    <string name="action_view_match">查看匹配</string>
 
     <!-- My Reports -->
     <string name="my_reports_title">我的报告</string>
@@ -89,12 +93,15 @@
     <string name="its_a_match">匹配成功！</string>
     <string name="paired_automatically">ReFind 已自动配对这两份报告</string>
     <string name="match_your_report">你的报告</string>
+    <string name="match_owner_lost">%1$s 的丢失报告</string>
     <string name="match_finder_find">%1$s 的拾获</string>
+    <string name="match_your_find">你的拾获</string>
     <string name="confidence_label">置信度</string>
     <string name="factor_category">类别</string>
     <string name="factor_colour">颜色</string>
     <string name="factor_location">位置</string>
     <string name="factor_time">时间</string>
+    <string name="factor_photo">照片</string>
     <string name="matched_by_note">综合图像相似度、类别、颜色、位置与时间计算得出</string>
     <string name="start_verification_chat">开始验证对话</string>
     <string name="not_my_item">不是我的物品</string>
@@ -121,7 +128,7 @@
     <string name="about_refind">关于 ReFind</string>
     <string name="sign_out">退出登录</string>
     <string name="sign_out_title">退出登录？</string>
-    <string name="sign_out_desc">演示数据仅保存在内存中，退出后将清空，随时可重新登录</string>
+    <string name="sign_out_desc">你的报告和聊天都保存在本机，重新登录后依然都在</string>
     <string name="about_body">失而复得，自动完成。ReFind 通过图像匹配配对丢失与拾获报告，并以私密问题验证每一次认领。\n\n团队：Heng Liu · Honghui Zhang · Yuchen Huang</string>
     <string name="action_close">关闭</string>
     <string name="language">语言</string>
@@ -132,5 +139,11 @@
     <string name="contact_reporter">联系 %1$s</string>
     <string name="matching_in_progress">正在为你持续匹配</string>
     <string name="matching_in_progress_desc">已比对校内 %1$d 条拾获报告，出现新线索会第一时间通知你。</string>
+
+    <!-- 匹配通知（本地通知，跟随应用内语言） -->
+    <string name="notif_channel_name">匹配</string>
+    <string name="notif_channel_desc">丢失与拾获报告配对成功时通知你</string>
+    <string name="notif_match_title">匹配成功！</string>
+    <string name="notif_match_body">你的「%1$s」与 %2$s 的报告以 %3$d%% 置信度配对。打开 ReFind 完成验证。</string>
 </resources>
 
