@@ -1,0 +1,658 @@
+% ReFind — Software Design Document
+% Build:  tectonic final-upload/software-design-document.tex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.4cm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{amssymb}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{fancyhdr}
+\usepackage{setspace}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- Brand ----------
+\definecolor{brand}{RGB}{13,115,119}      % ReFind teal
+\definecolor{brandlight}{RGB}{232,242,242}
+\definecolor{gris}{RGB}{90,98,102}
+
+\titleformat{\section}
+  {\Large\bfseries\sffamily\color{brand}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}
+  {\large\bfseries\sffamily\color{brand!80!black}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{18pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{5pt}
+
+\setlength{\headheight}{22pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\color{gris}ReFind --- Software Design Document}
+\fancyhead[R]{\sffamily\small\color{gris}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{brand!40}\leaders\hrule height \headrulewidth\hfill}}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\usepackage{tcolorbox}
+\newtcolorbox{highlight}{colback=brandlight,colframe=brand,boxrule=0.8pt,arc=2mm}
+
+\setstretch{1.08}
+\setlist{itemsep=2pt,topsep=4pt}
+
+% ---------- Meta ----------
+\newcommand{\TeamName}{Team ReFind}
+\newcommand{\Semester}{Autumn 2026}
+\newcommand{\AppVersion}{0.1.0-alpha.1}
+
+\begin{document}
+\setcounter{tocdepth}{1}
+
+% ================= COVER =================
+\begin{titlepage}
+\centering
+\vspace*{1.2cm}
+{\sffamily\color{brand}\rule{\textwidth}{1.5pt}}\\[6pt]
+{\sffamily\Huge\bfseries\color{brand} ReFind}\\[10pt]
+{\sffamily\LARGE Intelligent Lost \& Found, in Your Pocket}\\[8pt]
+{\sffamily\large\color{gris} \textit{From lost to found --- automatically.}}\\[6pt]
+{\sffamily\color{brand}\rule{\textwidth}{1.5pt}}\\[2.2cm]
+
+{\sffamily\Large\bfseries Software Design Document}\\[0.4cm]
+{\sffamily\large Mobile Intelligent Application --- Course Project}\\[2.4cm]
+
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{>{\sffamily\bfseries}l l}
+\toprule
+Team & \TeamName \\
+Semester & \Semester \\
+App version & \AppVersion \\
+\midrule
+Members & Heng Liu --- Product \& Growth \\
+        & Honghui Zhang --- Android Engineer \\
+        & Yuchen Huang --- Backend \& AI Engineer \\
+\bottomrule
+\end{tabular}
+
+\vfill
+{\sffamily\color{gris} December 2026}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ================= 1. INTRODUCTION =================
+\section{Introduction}
+
+\subsection{Project Overview}
+ReFind is an Android application for campus lost-and-found. Traditional
+channels leave the two sides unconnected: lost-property desks wait for owners
+to call, social-media posts drown in unrelated chatter, and nobody links the
+``lost'' post with the ``found'' post of the same item. The burden falls
+entirely on the person who already lost something.
+
+ReFind closes that loop: both sides report items with a photo, time, location
+and category, and an on-device matching engine pairs lost reports against
+found reports automatically. Before any handover, the owner must pass a
+private verification question derived from details only they could know, so
+finders never hand items to strangers who simply saw the post.
+
+The product vision (business model, organisation console, incentive layer) is
+developed in the accompanying App Business Plan. This document describes the
+design of the software deliverable built during the course project.
+
+\subsection{Goals and Scope}
+The goal of the implementation phases was a \emph{working, installable Android
+prototype} that demonstrates the complete ReFind loop on a single device:
+
+\begin{itemize}
+  \item \textbf{In scope.} Sign-in and the full report $\rightarrow$ match
+        $\rightarrow$ verify $\rightarrow$ chat $\rightarrow$ handover flow;
+        on-device matching with an explainable confidence score; local-first
+        persistence surviving process death and restarts; English and Chinese
+        UI with instant in-app switching; full light/dark theming; local
+        match notifications; demo seed data so the app works out of the box.
+  \item \textbf{Out of scope (recorded as future work).} A server backend,
+        cross-device sync and remote push, production authentication, real
+        payments/escrow, the B2B organisation console, and an iOS client.
+\end{itemize}
+
+The prototype was developed across the three course phases: a business plan
+(phase 1), a UI and motion design study delivered as slides and a design video
+(phase 2), and implementation with third-party cloud testing and a 15-person
+user trial (phase 3). The phase-2 design and the shipped implementation were
+deliberately kept consistent: the motion system described in
+Section~\ref{sec:ui} is the one jurors saw in the phase-2 video.
+
+\subsection{How to Read This Document}
+\begin{tabularx}{\textwidth}{l Y}
+\toprule
+\textbf{Requirement} & \textbf{Where it is covered} \\
+\midrule
+Introduction (goals and scope) & Section 1 \\
+Requirements specification & Section 2 \\
+Overall design & Section 3 \\
+User interface design & Section 4 \\
+Key technologies and challenges & Section 5 \\
+Testing and UX analysis & Section 6 \\
+Conclusion and future work & Section 7 \\
+\bottomrule
+\end{tabularx}
+
+% ================= 2. REQUIREMENTS =================
+\section{Requirements Specification}
+
+\subsection{User Requirements}
+ReFind serves two roles on a campus; both were represented in the phase-3
+trial (Section~\ref{sec:ux}).
+
+\begin{description}[style=nextline]
+  \item[The person who lost something.] Wants to file a report in under a
+  minute without typing long text; wants the system, not themselves, to
+  discover that the item was found; wants to be sure the person claiming
+  contact is the real finder.
+  \item[The person who found something.] Wants to hand the item over quickly
+  and safely; needs proof that a claimant is the real owner before releasing
+  it; does not want their own contact details exposed.
+\end{description}
+
+From the trial and from classroom feedback, five needs emerged as decisive:
+speed of reporting (no keyboard required), proactive awareness of a match
+(no feed-refreshing), trustworthiness of the confidence score, zero data loss,
+and a glare-free night mode.
+
+\subsection{Functional Requirements}
+\begin{tabularx}{\textwidth}{l Y l}
+\toprule
+\textbf{ID} & \textbf{Requirement} & \textbf{Priority} \\
+\midrule
+FR-01 & Lightweight sign-in that registers the demo identity for the session & Must \\
+FR-02 & Feed of lost and found reports with segmented tabs and colour-coded cards & Must \\
+FR-03 & Item detail with reporter, location, time and the best active match & Must \\
+FR-04 & Three-step report wizard: category icon grid with suggested-name chips; colour swatch, location and quick time picks; optional photo and an owner-only private-details note & Must \\
+FR-05 & Automatic matching against opposite-direction reports at submission time & Must \\
+FR-06 & Match screen with composite confidence score and per-factor chips & Must \\
+FR-07 & Ownership-verification questions generated from the owner's private details, surfaced as locked chat messages & Must \\
+FR-08 & In-app chat per match, with unread state and a message inbox & Must \\
+FR-09 & ``Not my item'' rejection that permanently removes a pairing & Must \\
+FR-10 & My-reports list and profile statistics & Should \\
+FR-11 & Local persistence: reports, matches and chats survive process death and restart & Must \\
+FR-12 & Local notification when a newly submitted report produces a match & Should \\
+FR-13 & English/Chinese UI with instant in-app switching, persisted across launches & Must \\
+FR-14 & Full light and dark themes across every screen & Must \\
+FR-15 & Demo seed data on first launch so the flow is demonstrable immediately & Should \\
+FR-16 & Graceful degradation when optional permissions (notifications) are denied & Must \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Non-Functional Requirements}
+\begin{itemize}
+  \item \textbf{Performance.} Animations must stay smooth enough to be
+  believable; the phase-2 grading was based on a recorded demo. This drove
+  an R8-minified release build (Section~\ref{sec:r8}).
+  \item \textbf{Offline-first.} Every feature works with no network; matching
+  and verification run entirely on-device.
+  \item \textbf{Bilingual completeness.} All user-visible strings exist in both
+  languages, including generated chat content and system notifications.
+  \item \textbf{Device and form-factor robustness.} The UI must survive
+  different Android versions, locales and orientations, verified on cloud
+  devices (Section~\ref{sec:testlab}).
+\end{itemize}
+
+% ================= 3. OVERALL DESIGN =================
+\section{Overall Design}
+
+\subsection{Architecture}
+ReFind is a single-Activity, Jetpack Compose application without fragments or
+a navigation library: one root composable owns the current screen, the data,
+and every transition. The code is organised in four layers,
+all plain Kotlin where possible so the core logic runs on the JVM in unit
+tests.
+
+\begin{center}
+\begin{tikzpicture}[
+  layer/.style={draw=brand,fill=brandlight,rounded corners=2pt,minimum width=9.2cm,minimum height=1.05cm,align=center,font=\sffamily},
+  side/.style={draw=brand!60,fill=white,rounded corners=2pt,minimum width=3.6cm,minimum height=1.05cm,align=center,font=\sffamily\small},
+  arr/.style={-{Latex[length=2mm]},thick,draw=brand!70},
+  node distance=0.55cm,
+]
+\node[layer] (ui) {\textbf{UI layer} --- 9 screens, shared components, theme, in-app language};
+\node[layer,below=of ui] (match) {\textbf{Match layer} --- MatchEngine, PhotoHash, VerificationQuestions};
+\node[layer,below=of match] (data) {\textbf{Data layer} --- domain model, RefindStore, demo seed};
+\node[layer,below=of data] (notify) {\textbf{Notify layer} --- local match notifications};
+\node[side,right=1.1cm of data] (file) {JSON snapshot\\ \texttt{filesDir/refind\_store.json}};
+\draw[arr] (ui) -- (match);
+\draw[arr] (match) -- (data);
+\draw[arr] (data) -- (notify);
+\draw[arr,dashed] (data) -- (file);
+\end{tikzpicture}
+\end{center}
+
+Control flow stays simple: every screen receives plain data plus callback
+lambdas; the root composable owns the mutations (submit report, reject match, send message) and refreshes its live copies of the store after
+each one. State that must survive process death (current screen, selected
+item, active chat) is kept in \texttt{rememberSaveable} as ids only; the
+objects themselves are always looked up from the store.
+
+\subsection{Navigation Model}
+Nine screens form a small hierarchy, encoded as an enum. Each screen has a
+\emph{depth}; transitions derive their direction from depth comparisons, so
+every push slides in from the right and every pop from the left, consistently
+and without per-screen configuration.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l Y l}
+\toprule
+\textbf{Screen} & \textbf{Purpose} & \textbf{Depth} \\
+\midrule
+Login & Sign-in and brand takeover & 0 \\
+Feed / Messages / Profile & Bottom-bar tabs & 1 \\
+Report & Three-step wizard, presented as a modal & 2 \\
+My Reports & The user's own reports & 2 \\
+Item Detail & Full report with match entry point & 3 \\
+Match Found & Confidence score, factor chips, chat/reject & 4 \\
+Chat & Conversation with verification questions & 5 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Two decisions shape this model. Back targets are \emph{dynamic origins} rather
+than fixed parents: Item Detail is reachable from both the feed and My
+Reports, so the system back key and every in-app back arrow funnel through one
+shared handler. Match Found is a \emph{one-shot decision gate}: once the user has acted on a pairing, backing out lands where
+they came from, never on the match screen again.
+
+\subsection{Data Model}
+All entities are \texttt{@Serializable} data classes, plain Kotlin with no
+Android dependencies, so the engine and the store are unit-testable on the
+JVM.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l Y}
+\toprule
+\textbf{Entity} & \textbf{Key fields and role} \\
+\midrule
+\texttt{ItemReport} & id, title, category, colour swatch, location, status
+(lost/found), real epoch timestamp, optional photo (URI + perceptual hash),
+reporter, \emph{privateDetails} (owner-only note feeding verification) \\
+\texttt{ItemMatch} & lost/found report ids, 0--100 score, factor chips,
+status (active/rejected) \\
+\texttt{Conversation} & peer identity and role, item reference, messages,
+unread flag, optional match id linking the thread to its pairing \\
+\texttt{ChatMessage} & text, direction, system flag, and a verification flag
+that renders the message with a lock icon \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Every text field is an \texttt{LText}, a value object carrying the string in
+both languages. Records display correctly under either UI language without
+re-entry, and the report wizard's quick-pick labels resolve to real
+timestamps, so the matcher always compares actual epoch values.
+
+\subsection{Persistence Design}
+\texttt{RefindStore} keeps the whole dataset in one versioned JSON snapshot
+(\texttt{version: 1}) in the app's private files directory, written with
+\texttt{kotlinx.serialization}. The design favours simplicity over
+infrastructure:
+
+\begin{itemize}
+  \item \textbf{Single writer.} All writes go to a dedicated single-thread
+  executor; reads are synchronised snapshot swaps. A process-wide singleton
+  prevents a configuration change from racing a background write.
+  \item \textbf{Seed on first launch.} The first run writes a demo dataset
+  through the normal persistence path, so even the seed survives a restart;
+  every later run loads whatever the user actually did.
+  \item \textbf{Corrupt-file fallback.} An unreadable snapshot falls back to
+  the seed rather than crashing.
+\end{itemize}
+
+Room or SQLite would also satisfy FR-11, but for a demo-sized dataset the JSON
+snapshot keeps the stored schema next to the data classes and the entire store
+is exercisable from JVM unit tests. This choice was revisited after the user
+trial: persistence was the single most damaging complaint
+(Section~\ref{sec:ux}), and it was fixed at the store layer without touching
+the UI.
+
+\subsection{Matching Pipeline}
+Submission triggers the pipeline: hash the photo (if any), persist the report,
+score it against stored reports of the opposite direction, and for every
+pairing at or above the threshold create an \texttt{ItemMatch}, open a chat
+thread seeded with a system confirmation and generated verification questions,
+and, for the strongest new pairing, fire a local notification.
+
+% ================= 4. UI DESIGN =================
+\section{User Interface Design}
+\label{sec:ui}
+
+\subsection{Design Language}
+The app is built on Material 3 with a custom green-teal brand system (v0.2).
+Lost reports are colour-coded amber, found reports ride the brand teal, and a
+confirmed match is celebrated in success green: semantics trial
+participants could read ``without reading the words''.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l Y Y}
+\toprule
+ & \textbf{Light} & \textbf{Dark} \\
+\midrule
+Primary / brand & \#168C80 & \#6CC7B9 \\
+Deep accent & \#0F6B62 & \#0A2B26 \\
+Background & \#F6FAF8 (mist) & \#0D1A17 \\
+Surface & \#FFFFFF & \#12241F \\
+Lost (amber) & \#E5A13A / \#FCF0DA & \#F2C079 / \#3D2C0F \\
+Success (match) & \#25865A / \#DFF2E8 & \#5CC492 / \#10332A \\
+Ink / text & \#193A36 & on-surface \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Screens}
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.24\textwidth}\centering
+\includegraphics[height=5.6cm]{../docs/第二阶段/screenshots/02-feed.png}\\
+{\small\color{gris} Feed: amber lost, teal found}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.24\textwidth}\centering
+\includegraphics[height=5.6cm]{../docs/第二阶段/screenshots/06-report-step1.png}\\
+{\small\color{gris} Wizard step 1: icon grid + name chips}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.24\textwidth}\centering
+\includegraphics[height=5.6cm]{../docs/第二阶段/screenshots/04-match-final.png}\\
+{\small\color{gris} Match found: score + factor chips}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.24\textwidth}\centering
+\includegraphics[height=5.6cm]{../docs/第二阶段/screenshots/12-dark-feed.png}\\
+{\small\color{gris} Dark mode: full coverage}
+\end{minipage}
+\caption{Key screens of the shipped implementation.}
+\end{figure}
+
+\subsection{Motion System}
+Motion was a phase-2 deliverable, and the shipped app keeps it:
+
+\begin{itemize}
+  \item \textbf{Direction-aware navigation.} Push/pop transitions slide
+  horizontally according to the depth model; tab switches cross-fade; the
+  login-to-feed handover fades only (the brand takeover already occupies the
+  screen).
+  \item \textbf{Wizard as a modal.} The report wizard slides up from the
+  bottom while the page behind dims and shrinks to 96\,\%, so it reads as a
+  layer above the feed.
+  \item \textbf{Match choreography.} The two reports fly in from opposite
+  sides and link with a spring check badge; a confidence ring sweeps to the
+  score; matching-factor chips pop in one by one.
+  \item \textbf{Micro-interactions.} Staggered card entrances on lists,
+  press-scale feedback, count-up profile statistics, a spring underline that
+  slides continuously between tabs, and a cold-start splash with halo and
+  slogan choreography.
+  \item \textbf{Play-once entrances.} A screen's entrance choreography runs on
+  first visit each session and every return shows the screen settled, which
+  keeps repeated navigation calm.
+\end{itemize}
+
+\subsection{Localisation and Adaptation}
+Language switching is a recomposition, not an Activity recreation: the user
+toggles between English and Chinese and every visible string, including
+stored records and the bottom bar, swaps in place, with no flicker and no
+state loss. The choice is persisted in shared preferences and also applied to
+system notifications. Dark mode covers every screen (verified during the
+trial by a participant who used the app with lights off), and no permission
+dialog ever interrupts the demo flow: denied notifications degrade to a
+silent no-op.
+
+% ================= 5. KEY TECHNOLOGIES =================
+\section{Key Technologies and Technical Challenges}
+
+\subsection{Compose-End-to-End Navigation}
+The app deliberately avoids a navigation library. A single
+\texttt{AnimatedContent} keyed on the screen enum drives every transition,
+with the depth model supplying direction. Drawing the transitions is
+straightforward; constraining them took most of the work: unifying the system
+back key with in-app arrows through one back-target mapping, keeping the
+bottom-bar underline state above the transition layer so it slides
+continuously instead of restarting, and guaranteeing entrance choreography
+plays exactly once per screen per session.
+
+\subsection{On-Device Matching Engine}
+\label{sec:engine}
+A pairing is considered only when both reports are opposite directions from
+different reporters and share a category; a wallet is never a bottle. The
+composite score then blends four weighted signals:
+
+\begin{center}
+\begin{tabularx}{0.9\textwidth}{l Y l}
+\toprule
+\textbf{Signal} & \textbf{Similarity} & \textbf{Weight} \\
+\midrule
+Location & same campus zone (keyword mapping, bilingual) & 0.35 \\
+Colour & RGB distance between report swatches & 0.30 \\
+Time & ramp: full within 2\,h, 0.25 at 24\,h, 0.05 beyond 72\,h & 0.25 \\
+Photo & average-hash similarity when both sides have photos & 0.10 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Weights are not re-normalised when a signal is missing: a pair without photos
+tops out at 90, so scores stay comparable across pairs and photos can still
+``lift the last ten points''. Every signal scoring at least 0.60 also emits a
+factor chip, so the UI shows why something matched. This was a direct response to
+the trial, where the earlier demo score of 92\,\% was challenged by five
+participants as unexplainable; the shipped app computes real scores, shows the
+factor chips, and the detail page shows the real candidate count instead of a
+fixed ``37 reports compared''.
+
+\subsection{Perceptual Photo Fingerprint}
+Photos are compared through a 64-bit average hash: the image is downsampled to
+an $8\times8$ grayscale grid (decoded in two passes so only a tiny square is
+ever held in memory) and thresholded at the grid mean. Similarity is a
+normalised Hamming distance. The hashing core is pure Kotlin (two photos of
+the same item land within a few bits) and is unit-tested on the JVM. The
+business plan's full image-embedding model (CLIP-style, TensorFlow Lite)
+remains the upgrade path; the prototype ships a dependency-free
+version that already distinguishes same-item photos.
+
+\subsection{Local-First Persistence}
+The JSON snapshot store (Section~3.4) exists because of the trial's most
+damaging finding: four participants lost freshly submitted data to process
+death or device restarts, and two had to redo the entire flow. The fix
+(versioned snapshot, single-writer thread, seed-through-the-normal-path)
+shipped in the response round and is verified end-to-end in the demo recording:
+force-stop, relaunch, data intact.
+
+\subsection{Bilingual Architecture}
+\texttt{LText} stores both language variants inside every record;
+\texttt{AppLanguage} is an observable \texttt{"en"}/\texttt{"zh"} tag persisted
+in shared preferences; string resolution goes through a locale-patched
+context. Components outside recomposition (system notifications) must follow
+the in-app language rather than the system one; the notification is built
+from a configuration context patched with the app language.
+
+\subsection{Release Tooling and Animation Performance}
+\label{sec:r8}
+The debug build of any Compose app carries measurable jank (24\,ms median
+frame on our emulator), which is fatal when the product's grading criterion is
+recorded motion. The release build therefore enables R8 minification and
+resource shrinking, and ships with baseline profiles; demo builds are signed
+with the debug key so they install over development builds. All recorded
+demos and cloud tests run the release APK, the same artefact users install.
+
+\subsection{Local Notifications}
+A dedicated \texttt{matches} channel carries match notifications. On Android
+13+ the \texttt{POST\_NOTIFICATIONS} permission is checked (never requested
+from the UI) and denial makes the call a silent no-op, keeping permission
+dialogs out of the recorded flow. Tapping a notification opens the app.
+
+% ================= 6. TESTING =================
+\section{Testing and User Experience Analysis}
+
+\subsection{Strategy}
+Testing runs at three layers, each catching what the previous cannot:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l Y l}
+\toprule
+\textbf{Layer} & \textbf{Coverage} & \textbf{Result} \\
+\midrule
+JVM unit tests & match-engine scoring and gating; verification-question rules (18 tests) & all green \\
+Emulator end-to-end & scripted 7-step flow: fresh install $\rightarrow$ wizard with private details $\rightarrow$ match with score and chips $\rightarrow$ generated questions $\rightarrow$ force-stop + relaunch persistence $\rightarrow$ rejection & pass, screen-recorded \\
+Cloud real/virtual devices & Robo crawl across devices, languages and orientations & 3/3 passed \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The engine and model layers are plain Kotlin, so 18 JVM unit tests cover the
+scoring behaviour (category gating, time ramps, hash similarity) without an
+emulator.
+
+\subsection{Firebase Test Lab}
+\label{sec:testlab}
+The release APK (R8-enabled, identical to the installed artefact) was crawled
+by Robo, which needs no UI scripts: the crawler explores every reachable
+screen autonomously. The matrix:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l l l l}
+\toprule
+\textbf{Device} & \textbf{Android} & \textbf{Language} & \textbf{Orientation} & \textbf{Result} \\
+\midrule
+Medium Phone (virtual) & 11 (API 30) & English & Portrait & \textbf{Passed} \\
+Medium Phone (virtual) & 12L (API 32) & Chinese (simplified) & Portrait & \textbf{Passed} \\
+Medium Tablet (virtual) & 12 (API 31) & English & Landscape & \textbf{Passed} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+All three matrices passed with no crashes and no ANRs; Robo walked the login,
+wizard, feed, detail and messages surfaces on every device. The bilingual
+matrix simultaneously regressed both string sets and layouts; the tablet
+matrix regressed the landscape breakpoint. Full recordings and 56 crawl
+screenshots are preserved in the repository under
+\texttt{docs/第三阶段/testlab/}.
+
+Two runs failed first. \texttt{Pixel2} is absent from the free-tier virtual
+device pool, so the matrix moved to the pool's own devices; explicit
+result-bucket creation is refused without a billing account, so Test Lab
+manages the bucket.
+
+\subsection{User Experience Trial}
+\label{sec:ux}
+Fifteen fellow students ran the app on their own Android phones or emulators
+in a guided $\approx$10-minute session covering the full flow, then completed
+a structured form (strengths / weaknesses / suggestions / 1--5 score).
+Participants are recorded anonymously by id and major only; feedback is
+retained as structured summaries, not verbatim quotes.
+
+\begin{center}
+\begin{tabularx}{0.9\textwidth}{l Y}
+\toprule
+\textbf{Measure} & \textbf{Result} \\
+\midrule
+Participants & 15 (all completed the full flow) \\
+Mean score & \textbf{4.2 / 5} (6$\times$5, 6$\times$4, 3$\times$3) \\
+UI / motion praise & 15 of 15 mentioned at least one positive; all three 3-point raters still praised the UI \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Ranked by mention count, the issues were:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{c Y c}
+\toprule
+\textbf{Rank} & \textbf{Issue} & \textbf{Mentions} \\
+\midrule
+1 & Match score / ``reports compared'' number unexplainable & 5 \\
+2 & No persistence: restart or task-removal wiped data & 4 \\
+2 & No notification: match discovered only by re-opening the app & 4 \\
+4 & Verification chat read as a fixed script & 3 \\
+4 & Time-picker dial awkward for precise picks & 3 \\
+4 & Want an iOS version & 3 \\
+7 & Want multi-campus / organisation support & 2 \\
+8 & Category icons guessed before their labels & 1 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Every issue was answered in the response round shipped on 20 December 2026:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{Y Y l}
+\toprule
+\textbf{Feedback} & \textbf{Shipped response} & \textbf{Status} \\
+\midrule
+Data loss on restart & JSON snapshot persistence (Section~5.4) & shipped \\
+Unexplainable score & real computed scores + factor chips + real candidate counts & shipped \\
+Scripted verification chat & questions generated from the owner's private-details note & shipped \\
+No notification & local match notification + inbox unread markers & shipped \\
+Time dial & initial value now the current time; quick picks kept & shipped \\
+Icon clarity & ``Other'' icon redrawn as an ellipsis mark & shipped \\
+Remote push & FCM & roadmap (needs backend) \\
+iOS client & --- & roadmap (M5) \\
+Multi-campus & organisation console & roadmap (M4) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{highlight}
+The trial validated the core product assumption: all fifteen participants
+completed the flow unaided, rating the concept 4.2/5. It also re-ordered our
+priorities: users cared more about trust (explainable scores, credible
+verification) than about visual polish, which we had over-weighted after
+phase 2.
+\end{highlight}
+
+% ================= 7. CONCLUSION =================
+\section{Conclusion}
+
+\subsection{Summary and Achievements}
+ReFind ships as an installable, R8-optimised Android prototype that closes the
+loop it was designed for: report in under a minute, match automatically with
+an explainable score, verify ownership through questions only the owner could
+answer, and arrange the handover in chat. The complete dataset survives
+process death and restarts. The app is fully bilingual with instant switching,
+fully themed for light and dark, and passed a three-device Firebase Test Lab
+matrix with no crashes. A fifteen-participant trial rated it 4.2/5, and every
+substantive complaint was either fixed in the response round or explicitly
+roadmapped.
+
+\subsection{Challenges Encountered}
+The hardest problems were trust and state, not features. Earning belief in a
+confidence score required replacing demo numbers with a real weighted engine
+whose factors are visible on screen; making verification credible required
+generating questions from the owner's private note instead of scripting them.
+State loss under process death demanded a persistence layer designed for
+restartability (seed-through-the-normal-path, single writer). Operationally,
+the cloud-testing round taught the free-tier realities of device pools and
+billing-gated storage buckets, and the recording pipeline required solving
+variable-frame-rate screen capture with a frame-retiming pass before assembly.
+
+\subsection{Limitations}
+The prototype runs on a single device with a demo-seeded dataset, lightweight
+prototype authentication, and a debug-signed release key. Matching, chat and
+notifications are local: two people cannot yet find each other across
+devices, which is precisely the product's end goal.
+
+\subsection{Future Work}
+\begin{itemize}
+  \item \textbf{Backend and push.} A small backend to sync reports across
+  devices and deliver FCM push, turning the local matcher into a shared one.
+  \item \textbf{Production authentication.} Real accounts so reports have
+  stable identities across reinstallations.
+  \item \textbf{Learned matching.} Upgrade photo similarity from average hash
+  to on-device image embeddings (TensorFlow Lite), keeping the weighted,
+  chip-explainable score composition.
+  \item \textbf{Score transparency entry.} A ``why this match'' drill-down on
+  the match screen (requested explicitly in the trial).
+  \item \textbf{Organisation console and multi-campus} support per the
+  business-plan roadmap (M4), followed by an iOS client (M5).
+\end{itemize}
+
+\end{document}

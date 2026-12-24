@@ -89,34 +89,32 @@ Members & Heng Liu --- Product \& Growth \\
 % ================= 1. EXECUTIVE SUMMARY =================
 \section{Executive Summary}
 
-Every year, a huge number of personal belongings --- phones, keys, ID cards, laptops, water
-bottles, earbuds --- go missing on university campuses, in shopping centres, on public
-transport, and at large events. Existing lost-and-found services are almost entirely
-\textbf{passive}: the loser must search through piles of unclaimed items or scroll through
-dozens of unrelated social-media posts, while the finder often has no practical way to reach
-the owner. The result is a low return rate, frustrated users, and heavy manual workload for
-campus security offices and service desks.
+Every year, phones, keys, ID cards, laptops and earbuds go missing on university
+campuses, in shopping centres, on public transport and at large events. Existing
+lost-and-found services are almost entirely passive: the loser must search
+through piles of unclaimed items or scroll through dozens of unrelated
+social-media posts, while the finder often has no practical way to reach the
+owner. The result is a low return rate, frustrated users, and heavy manual
+workload for campus security offices and service desks.
 
-\textbf{ReFind} is a mobile application that turns lost-and-found from a searching problem
-into a \textbf{matching problem}. A user who loses or finds an item simply uploads a photo
-with the time and location. ReFind applies \textbf{image recognition and contextual
-matching} (category, colour, location, time) to identify likely pairs automatically. When a
-strong match is found, \textbf{both users are notified instantly}. To prevent false claims,
-the claimed owner must pass a \textbf{private verification question} before any return is
-arranged.
+\textbf{ReFind} is a mobile application that treats lost-and-found as a matching
+problem. A user who loses or finds an item uploads a photo with the time and
+location; image recognition and contextual matching (category, colour, location,
+time) identify likely pairs automatically, and a strong match notifies both users
+instantly. To prevent false claims, the claimed owner must pass a private
+verification question before any return is arranged.
 
-ReFind starts where the pain is most concentrated: \textbf{university campuses}, where users
-are digitally native, density is high, and one institution can onboard thousands of users at
-once. After proving the model on campuses, the same platform extends naturally to shopping
-centres, public transport systems and large events --- any environment where items are lost
-in high volume within a bounded area.
+ReFind starts with universities: users are digitally native, density is high, and
+one institution can onboard thousands of users at once. After proving the model on
+campuses, the same platform extends to shopping centres, public transport and large
+events: any environment where items are lost in high volume within a bounded area.
 
-The business model is simple: the service is \textbf{free for individual users}, while
-\textbf{organisations pay a subscription} for management dashboards, staff workflows and
-data-analytics tools. Because matching is automated by machine learning, the marginal cost
-of serving an additional campus is close to zero, and the social mission --- returning
-people their belongings --- is also the product's growth engine: every successful return is
-a word-of-mouth story.
+The business model is simple: the service is free for individual users, while
+organisations pay a subscription for management dashboards, staff workflows and
+data-analytics tools. Matching is automated, so the marginal cost of serving an
+additional campus is close to zero. The social mission, returning people their
+belongings, is also the growth engine: every successful return is a word-of-mouth
+story.
 
 \begin{highlight}
 \textbf{Key facts.}
@@ -128,7 +126,7 @@ a word-of-mouth story.
   \item \textbf{Beachhead:} our own university campus, then city-wide institutions.
   \item \textbf{Core AI:} image-embedding matching + contextual filtering + LLM-generated
         verification questions.
-  \item \textbf{Incentives:} owner-set rewards in escrow and merchant-sponsored points ---
+  \item \textbf{Incentives:} owner-set rewards in escrow and merchant-sponsored points:
         escrow and verification close the fraud and extortion levers. The platform never
         funds a reward itself.
 \end{itemize}
@@ -139,8 +137,8 @@ a word-of-mouth story.
 
 \subsection{Lost items rarely find their way home}
 
-Losing a phone, wallet or student ID is not a trivial inconvenience: it interrupts study,
-work and daily life, and replacement carries real cost. Yet the overwhelming majority of
+Losing a phone, wallet or student ID interrupts study, work and daily life, and
+replacement carries real cost. Yet the overwhelming majority of
 lost items that \emph{are} found by someone never return to their owners, because the two
 parties have no efficient way to meet.
 
@@ -153,7 +151,7 @@ parties have no efficient way to meet.
         opening hours.
   \item \textbf{Social media and group chats} (campus WeChat/QQ groups, WhatsApp groups,
         Facebook groups) carry lost-and-found posts, but they are unstructured: photos are
-        buried in unrelated chatter, posts expire, and there is no matching at all --- a
+        buried in unrelated chatter, posts expire, and there is no matching at all: a
         finder and a loser of the same umbrella can post in two different groups and never
         see each other.
   \item \textbf{Physical noticeboards} are even slower, with no photos, no search and no
@@ -171,16 +169,16 @@ parties have no efficient way to meet.
         items over.
   \item \textbf{No tools for organisations.} Campuses, malls and transport operators manage
         hundreds of items per month with spreadsheets and paper; they have no dashboard, no
-        analytics and no API --- an unserved B2B need sitting right next to the consumer
+        analytics and no API: an unserved B2B need right next to the consumer
         pain.
 \end{enumerate}
 
 % ================= 3. APP OVERVIEW =================
 \section{App Overview: ReFind}
 
-ReFind is a mobile app (Android first, iOS later) with two simple flows: \textbf{report} and
-\textbf{claim}. Everything else --- matching, notification, verification --- is handled by
-the platform. The complete loop has six steps (Figure~\ref{fig:flow}).
+ReFind is a mobile app (Android first, iOS later) with two flows, report and claim.
+Matching, notification and verification are handled by the platform. The complete loop has
+six steps (Figure~\ref{fig:flow}).
 
 \begin{figure}[H]
 \centering
@@ -202,8 +200,8 @@ the platform. The complete loop has six steps (Figure~\ref{fig:flow}).
   \draw[arr] (s4) -- (s5);
   \draw[arr] (s5) -- (s6);
 \end{tikzpicture}
-\caption{The ReFind loop: from photo report to reward settlement. Every step is guarded
---- matching by confidence thresholds, claims by verification, rewards by escrow.}
+\caption{The ReFind loop: from photo report to reward settlement. Every step is guarded:
+matching by confidence thresholds, claims by verification, rewards by escrow.}
 \label{fig:flow}
 \end{figure}
 
@@ -216,14 +214,14 @@ the platform. The complete loop has six steps (Figure~\ref{fig:flow}).
         complete the report in under a minute.
   \item[Automatic matching.] ReFind compares every new report against existing reports
         using image similarity and contextual signals. High-confidence pairs trigger
-        \textbf{instant push notifications to both parties}; borderline pairs appear in a
+        instant push notifications to both parties; borderline pairs appear in a
         ``possible matches'' list for the user to review.
   \item[Verified claim.] When an owner contacts a finder, ReFind asks the owner
         item-specific verification questions generated from the \emph{private} details.
         Only after passing verification is the in-app chat opened, so the finder never
         hands a phone to a stranger who simply saw the post.
-  \item[Optional reward.] When reporting, the owner may attach a reward --- set by the
-        owner, \textbf{held in escrow by the platform}, and released to the finder only
+  \item[Optional reward.] When reporting, the owner may attach a reward, set by the
+        owner, held in escrow by the platform, and released to the finder only
         when both sides confirm the handover. Rewards settle as ReFind points redeemable
         for campus-merchant perks by default, with cash escrow for high-value items as a
         later phase (Section~\ref{sec:business-model}).
@@ -240,10 +238,10 @@ the platform. The complete loop has six steps (Figure~\ref{fig:flow}).
         distinctive angle) to maximise match quality.
   \item \textbf{AI matching engine} combining image embeddings with category, colour, time
         and location filters (Section~\ref{sec:ai}).
-  \item \textbf{Proactive notifications} --- the loser does not search; the system tells
+  \item \textbf{Proactive notifications}: the loser does not search; the system tells
         both sides when the same item appears.
   \item \textbf{Private verification questions} as an anti-fraud gate (Section~\ref{sec:ai}).
-  \item \textbf{Incentive layer} --- optional owner-set rewards in escrow plus
+  \item \textbf{Incentive layer}: optional owner-set rewards in escrow plus
         merchant-sponsored ReFind points, so returning an item is recognised concretely
         instead of relying on goodwill alone; every reward path is guarded by the
         anti-abuse controls in Section~\ref{sec:safety}.
@@ -257,8 +255,8 @@ the platform. The complete loop has six steps (Figure~\ref{fig:flow}).
 \section{How the Intelligence Works}
 \label{sec:ai}
 
-ReFind is, at its core, a \emph{mobile intelligent application}: the defensible part of the
-product is the matching and verification pipeline, not the forms and feeds.
+ReFind is a \emph{mobile intelligent application}: the defensible part of the
+product is the matching and verification pipeline; the forms and feeds are not.
 
 \subsection{Matching pipeline}
 
@@ -266,8 +264,8 @@ product is the matching and verification pipeline, not the forms and feeds.
   \item \textbf{On-device image embedding.} Each uploaded photo is passed through a
         pre-trained vision model (CLIP-style image encoder, deployable on-device via
         TensorFlow Lite with a server-side fallback). The output is a normalised feature
-        vector that captures the visual ``essence'' of the item --- shape, colour, texture
-        --- independent of background and lighting.
+        vector that captures the visual ``essence'' of the item (shape, colour,
+        texture) independent of background and lighting.
   \item \textbf{Contextual filtering.} Candidate pairs are filtered by the structured
         signals users already provide: category, colour, a bounded time window, and a
         geographic radius around the reported location.
@@ -289,9 +287,9 @@ When a claim is made, the system generates item-specific questions from the owne
   \item ``What is currently in the bottle's side pocket?''
   \item ``Is there any damage on the left corner? Describe it.''
 \end{itemize}
-The claimant must answer correctly before contact is unlocked. This single feature converts
-ReFind from ``another noticeboard'' into a \emph{trusted} channel, and it is generated by an
-LLM from the owner's own description --- zero manual configuration by staff.
+The claimant must answer correctly before contact is unlocked. The feature makes ReFind a
+\emph{trusted} channel: questions come from an LLM reading the owner's own description,
+with no manual configuration by staff.
 
 \subsection{Privacy by design}
 \label{sec:privacy}
@@ -346,7 +344,7 @@ local-network product needs:
 \midrule
 TAM & Digital lost-and-found for bounded venues (universities, malls, transit, events).
 There are more than 160 higher-education institutions in the UK and over 3{,}000 in China
-alone, plus thousands of large venues --- a global opportunity in the thousands of
+alone, plus thousands of large venues; a global opportunity in the thousands of
 potential B2B accounts. \\
 SAM & Institutions in our launch regions that currently run a physical lost-property
 operation and could adopt a managed digital platform within 3 years: estimated in the
@@ -361,16 +359,16 @@ pilot data.}
 
 \subsection{Competition and positioning}
 
-The market already has two clusters of incumbents, and naming them sharpens our position.
-\textbf{B2B back-office software} --- Crowdfind and Chargerback (US venues and stadiums),
-iLost (Europe) and Lost and Found Software (aviation and transit) --- digitises the
+The market has two clusters of incumbents. B2B back-office software (Crowdfind and
+Chargerback for US venues and stadiums, iLost in Europe, Lost and Found Software in
+aviation and transit) digitises the
 \emph{staff side}: intake, storage, claim web-forms and reporting for the counter that
-holds the item. \textbf{AI matching platforms} are newer: Boomerang (US, venture-backed)
+holds the item. AI matching platforms are newer: Boomerang (US, venture-backed)
 uses machine learning to match photos and descriptions of lost items for hotels, airports
-and stadiums --- validating both the technology and institutional willingness to pay for
-recovery. Both clusters, however, assume the item sits at an organisation's counter. None
-of them operates a peer-to-peer network in which \emph{other students} are the finders ---
-which is where most campus items actually are --- and none combines automatic matching
+and stadiums, which validates both the technology and institutional willingness to pay for
+recovery. Both clusters assume the item sits at an organisation's counter, and neither
+operates a peer-to-peer network in which \emph{other students} are the finders, yet that
+is where most campus items actually are. Neither combines automatic matching
 with a verification gate and an incentive layer in one consumer product.
 
 \begin{table}[H]
@@ -397,13 +395,13 @@ Existing software digitises the back office or matches claims at a single venue'
 counter; none combines a peer-to-peer consumer network with verification and incentives.}
 \end{table}
 
-\textbf{Strategic reading.} Boomerang's venture backing and growth validate that AI
+Boomerang's venture backing and growth validate that AI
 matching works and that institutions pay for recovery. ReFind attacks the gap this wave
 leaves open: the peer-to-peer campus network, where finders are students rather than
 staff, gated by verification and motivated by escrowed rewards. Our moat is narrow but
 real: the matching pipeline improves with local data (each campus's photos make its
-matches better), network effects are local and fast to establish --- the first credible
-app at one campus is hard to displace --- and the B2B console creates switching costs on
+matches better), network effects establish quickly at a single campus and the first
+credible app there is hard to displace, and the B2B console creates switching costs on
 the institutional side.
 
 % ================= USP =================
@@ -413,7 +411,7 @@ the institutional side.
 \textbf{USP.} ReFind is the only lost-and-found product built as a \emph{peer-to-peer
 campus network}: it matches the photos of losers and finders automatically, verifies every
 claim with questions only the true owner can answer, and rewards the return through
-platform-escrowed incentives --- free for students, funded by institutions.
+platform-escrowed incentives: free for students, funded by institutions.
 \end{highlight}
 
 Three pillars back the statement:
@@ -423,20 +421,20 @@ Three pillars back the statement:
         person do the work. ReFind inverts this: the system watches all reports and tells
         both sides when the same item appears. B2B software (Section~5.4) digitises a
         counter; ReFind connects the campus population itself.
-  \item \textbf{Trust engineered in, not bolted on.} LLM-generated verification questions
-        and escrowed rewards are structural, not policies: a false claimant cannot pass
+  \item \textbf{Trust engineered in.} LLM-generated verification questions
+        and escrowed rewards are mechanisms, not policies: a false claimant cannot pass
         the gate, and a hostage-taking finder has no lever. No competitor combines the
         two.
   \item \textbf{Aligned economics.} Students pay nothing, ever. Institutions pay because
         the platform measurably raises return rates and cuts desk workload. Merchants pay
         to appear at the moment of a happy return. Every side's incentive points the same
-        way --- more verified returns.
+        way: more verified returns.
 \end{enumerate}
 
 In one line for users: \textit{``Lose less. One photo, and the campus finds it back for
 you.''} In one line for institutions: \textit{``Double your return rate without adding a
-single desk hour.''} Both claims are falsifiable by the pilot (Section~\ref{sec:validation}),
-which is the point.
+single desk hour.''} Both claims are falsifiable by the pilot
+(Section~\ref{sec:validation}).
 
 % ================= PERSONAS =================
 \section{Target User Personas}
@@ -477,8 +475,8 @@ the administration. \\
 adoption and pays.}
 \end{table}
 
-The campus context is what makes the triangle work: Maya and Daniel overlap physically
-daily, and Officer Chen's endorsement removes the trust deficit a stranger-to-stranger
+The campus context closes the triangle: Maya and Daniel overlap physically
+every day, and Officer Chen's endorsement removes the trust deficit a stranger-to-stranger
 app would face.
 
 % ================= BUSINESS MODEL =================
@@ -499,7 +497,7 @@ app would face.
         festivals and stadiums: a branded instance live for the event duration.
   \item[Merchant-sponsored reward pool.] Campus caf\'es, bookstores and gyms sponsor
         ReFind points that finders redeem for real perks; sponsors get branded exposure
-        inside the app and at the moment of a successful return --- the happiest moment a
+        inside the app and at the moment of a successful return: the happiest moment a
         campus marketer can buy. This stream strengthens the incentive layer without
         touching consumer pricing: the platform never funds rewards, it only escrows and
         settles them.
@@ -530,7 +528,7 @@ Serving one additional institution is almost pure margin: infrastructure cost is
 by photo storage and embedding inference, both of which cost fractions of a cent per report.
 An LLM-generated verification question costs on the order of \$0.002 per claim. At pilot
 scale (a few thousand reports per term per campus), the entire AI cost is negligible next
-to one subscription cheque --- the constraint on growth is sales and onboarding, not
+to one subscription cheque: the constraint on growth is sales and onboarding, not
 compute.
 
 % ================= MARKETING =================
@@ -552,7 +550,7 @@ controls adoption.
 \textbf{Channel} & \textbf{Persona} & \textbf{Cost} & \textbf{Role in the funnel} \\
 \midrule
 Security-office partnership & Chen & Free & Endorsement, seed inventory of unclaimed
-items, staffed handover points --- the trust foundation. \\
+items, staffed handover points: the trust foundation. \\
 Student ambassador program & Maya, Daniel & \$500 / term & Peer credibility in faculties
 and dorms; ambassadors seed the supply side among finders. \\
 Loss-hotspot posters + QR & Maya & \$300 / term & Captured intent exactly where loss
@@ -576,7 +574,7 @@ consent, ``reunion'' posts become the growth loop. \\
         faculties and dorms; ambassadors get early access and swag, and run dorm-level
         demos.
   \item \textbf{Moment marketing.} Losses spike at exam season, orientation week and
-        library closing time --- run ``Found something? One photo returns it.'' campaigns
+        library closing time; run ``Found something? One photo returns it.'' campaigns
         at those exact moments and locations (library, gym, canteen).
   \item \textbf{Let returns market the product.} Every successful return is a story: with
         user consent, share ``reunion'' posts on campus social channels. Return rate is our
@@ -604,7 +602,7 @@ integration effort (e.g.\ transport operators need cross-city item routing).
 \begin{itemize}
   \item \textbf{Mobile client:} Android (Kotlin, Jetpack Compose) first; iOS later. Image
         embedding runs on-device via TensorFlow Lite where possible, with a server fallback
-        --- good for latency, offline tolerance and privacy.
+        for latency, offline tolerance and privacy.
   \item \textbf{Backend:} REST API; PostgreSQL with the \texttt{pgvector} extension for
         similarity search; object storage for photos; push notifications via FCM.
   \item \textbf{AI services:} pre-trained CLIP-style encoder for embeddings (no model
@@ -615,7 +613,7 @@ integration effort (e.g.\ transport operators need cross-city item routing).
 
 \subsection{Why this is achievable}
 
-Every AI component uses a \emph{pre-trained} model behind a stable API --- we are solving an
+Every AI component uses a \emph{pre-trained} model behind a stable API; we are solving an
 integration and product problem, not a research problem. The hardest engineering risks
 (threshold calibration, false-positive fatigue) are addressed by the human-in-the-loop
 ``possible matches'' design: the system assists, the user decides, and every decision
@@ -626,8 +624,8 @@ improves the thresholds.
 
 An incentive layer has two failure modes, and both are handled by design: with
 \emph{no} incentive, the supply of returns dies because goodwill alone does not move
-people to run errands for strangers; with an \emph{unguarded} incentive, bad actors arrive
---- false claimants, and finders who hold items hostage for more money. ReFind's controls:
+people to run errands for strangers; with an \emph{unguarded} incentive, bad actors arrive:
+false claimants, and finders who hold items hostage for more money. ReFind's controls:
 
 \begin{itemize}
   \item \textbf{Escrow closes the extortion lever.} The reward is fixed by the owner and
@@ -778,8 +776,8 @@ cheapest to most expensive, each with a falsifiable success criterion:
         (Section~\ref{sec:gtm}, Phase 2).
 \end{enumerate}
 
-Each channel de-risks a different layer --- demand, matching quality, retention, and
-willingness to pay --- so a failure pinpoints the broken assumption instead of sinking
+Each channel de-risks a different layer (demand, matching quality, retention,
+willingness to pay), so a failure pinpoints the broken assumption instead of sinking
 the project.
 
 % ================= RISKS =================
@@ -835,10 +833,9 @@ data layer; pgvector similarity search and LLM integration. \\
 \end{table}
 
 \vspace{6pt}
-\noindent\textbf{Concluding note.} ReFind takes a problem everyone has personally
-experienced, replaces passive searching with proactive AI matching, and attaches a clean
-B2B revenue model to a free consumer service. The beachhead is one campus we can walk to,
-the technology is pre-trained and proven, and every successful return makes both the
-network and the model stronger.
+\noindent ReFind replaces passive searching with AI matching for a problem every student
+has personally experienced, and attaches a clean B2B revenue model to a free consumer
+service. The beachhead is a campus we can walk to, the matching technology is pre-trained,
+and each successful return improves both the network and the model.
 
 \end{document}

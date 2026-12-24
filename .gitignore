@@ -19,6 +19,8 @@ captures/
 .cxx/
 *.aab
 *.apk
+# Final submission bundle ships the APK deliberately
+!final-upload/*.apk
 output-metadata.json
 
 # IntelliJ
