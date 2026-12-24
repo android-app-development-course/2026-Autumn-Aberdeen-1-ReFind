@@ -53,9 +53,9 @@ matching plus an anti-fraud verification gate.
 
 ```text
 docs/
-  business-plan.tex         # Business plan source (LaTeX)
-  business-plan.pdf         # Compiled business plan
-  presentation/             # Phase-2 slides, demo video, screenshots
+  第一阶段/                  # Phase 1 — business plan: slides + LaTeX source
+  第二阶段/                  # Phase 2 — UI/animation deck, demo video, screenshots
+  第三阶段/                  # Phase 3 — final deck, demo video, cloud test + user feedback
 app/                        # Android app — Jetpack Compose UI prototype
 ```
 
@@ -91,10 +91,10 @@ Motion design highlights (focus of the phase-2 demo video):
 
 ```bash
 # Option 1: tectonic (self-contained, recommended)
-tectonic docs/business-plan.tex
+tectonic docs/第一阶段/business-plan.tex
 
 # Option 2: TeX Live / MacTeX
-latexmk -pdf -output-directory=docs docs/business-plan.tex
+latexmk -pdf -output-directory=docs/第一阶段 docs/第一阶段/business-plan.tex
 ```
 
 ## Team

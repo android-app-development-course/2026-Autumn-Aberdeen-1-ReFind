@@ -29,7 +29,7 @@
 set -u
 cd "$(dirname "$0")"
 ADB=~/Library/Android/sdk/platform-tools/adb
-APK=../../../app/build/outputs/apk/release/app-release.apk
+APK=../../app/build/outputs/apk/release/app-release.apk
 RAW=raw
 mkdir -p $RAW
 MODE=${1:-rehearse}
